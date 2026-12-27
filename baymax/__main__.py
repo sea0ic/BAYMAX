@@ -1,0 +1,66 @@
+"""Talk to Baymax in the terminal: python -m baymax"""
+
+import argparse
+import sys
+import textwrap
+
+from baymax.conversation import Conversation
+from baymax.gemini_brain import GeminiBrain
+from baymax.settings import load_settings
+
+GOODBYES = {"/quit", "/exit", "quit", "exit", "bye", "goodbye", "bye baymax", "goodbye baymax", "good night", "goodnight"}
+
+
+def say(text: str) -> None:
+    print(textwrap.fill(f"Baymax: {text}", width=90, subsequent_indent="        "))
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(prog="python -m baymax", description="Talk to Baymax in the terminal.")
+    parser.add_argument("--show-source", action="store_true", help="show whether each reply came from this computer or Gemini")
+    show_source = parser.parse_args().show_source
+    for stream in (sys.stdin, sys.stdout):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8", errors="replace")
+
+    settings = load_settings()
+    help_details = f"[Help: emergency {settings.emergency_contact} | support {settings.crisis_contact}]"
+    conversation = Conversation(settings, GeminiBrain(settings))
+
+    print("Baymax is a wellbeing companion, not a medical provider. It can miss an emergency.")
+    print("What you type is sent to Google Gemini, except messages its local safety check handles.")
+    print("On Gemini's free tier, people may review it, so leave out names and private details.")
+    print("Nothing is saved on this computer. Type /help for help contacts or /quit to leave.")
+    if settings.missing_help_settings:
+        print(f"\nWARNING: please add {' and '.join(settings.missing_help_settings)} to .env.")
+    print()
+    say("Hello, I'm Baymax. How are you today?")
+
+    while True:
+        try:
+            message = input("\nYou:    ").strip()
+        except (EOFError, KeyboardInterrupt):
+            message = "/quit"
+            print()
+        if not message:
+            continue
+        if message.lower() == "/help":
+            print(help_details)
+            continue
+        if message.lower().rstrip(".!") in GOODBYES:
+            if conversation.urgent_help_needed:
+                print(help_details)
+                say("Please don't stay alone with this. Help is there whenever you're ready.")
+            else:
+                say("Goodbye for now. Take care of yourself.")
+            return
+        reply = conversation.respond(message)
+        say(reply.text)
+        if reply.show_help_details:
+            print(help_details)
+        if show_source:
+            print(f"        ({reply.source})")
+
+
+if __name__ == "__main__":
+    main()

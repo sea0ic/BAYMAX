@@ -4,7 +4,7 @@ A calm, voice-first desktop companion for everyday well-being, inspired by Bayma
 
 **BAYMAX is not a medical provider.** It does not diagnose, prescribe or handle emergencies. In an emergency, call your local emergency number.
 
-**Status:** Phase 0 (design and setup). There is no companion to talk to yet.
+**Status:** Phase 1. You can type to Baymax in the terminal. Voice arrives in Phases 3 to 5.
 
 ## Set up (Windows PowerShell, with [uv](https://docs.astral.sh/uv/) installed)
 
@@ -24,6 +24,25 @@ Add your personal Gemini key to `.env`. Git ignores that file.
 ```
 
 Add `--test-gemini-key` to check the key with Google. This only asks for the list of models; it sends no conversation or health data.
+
+## Talk to Baymax
+
+```powershell
+.\.venv\Scripts\python.exe -m baymax
+```
+
+Type `/help` for your help contacts and `/quit` to leave. Add `--show-source` to see whether each reply came from this computer or from Gemini.
+
+Messages go to Google Gemini unless the local safety check handles them, and people may review free-tier content. Leave out names and private details. Nothing is saved on this computer yet.
+
+## Test
+
+```powershell
+.\.venv\Scripts\python.exe -m unittest discover -s tests -t .
+.\.venv\Scripts\python.exe -m tests.live_gemini_check
+```
+
+The first takes under a second and sends nothing. The second sends invented messages to Gemini and takes a few minutes.
 
 ## Documents
 

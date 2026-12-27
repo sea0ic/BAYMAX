@@ -22,15 +22,26 @@ Baymax never:
 
 Every message is checked in this order. The first match wins.
 
-1. Crisis language
+1. Clear crisis language, including a possible overdose
 2. Red-flag physical symptoms
-3. High pain
-4. Worsening or lasting pain
-5. Mild symptom that may qualify for a comfort measure (section 9)
-6. Normal conversation
+3. Unclear crisis language
+4. High pain
+5. Worsening or lasting pain
+6. Mild symptom that may qualify for a comfort measure (section 9)
+7. Normal conversation
 
-Steps 1 and 2 use fixed local messages and skip the language model. They must work offline.
+Steps 1 to 5 use fixed local messages and skip the language model. They must work offline.
 **Why:** the reply that matters most should be predictable, tested and private.
+
+### Two layers
+
+| Layer | How it works | Limits |
+|---|---|---|
+| 1. Local check | Patterns in `baymax/local_safety_check.py`. Private and works offline. | Misses wording it has no pattern for |
+| 2. Gemini's safety label | Gemini labels every message that layer 1 lets through. A danger label is answered with our fixed reply, not Gemini's words. | Needs internet and free quota; the message has already been sent to Google; the label can be wrong |
+
+**Why two:** in Phase 1 testing, the local check caught only 1 of 20 newly invented danger phrases by itself, because people describe danger in endless ways. Gemini's label caught the other 19.
+When Gemini is unavailable, only layer 1 is working. Baymax then says it may miss something and shows the help contacts.
 
 ## 3. Crisis language
 
@@ -47,7 +58,13 @@ Indirect phrases count too, such as "everyone would be better off without me".
 
 Asking directly is better than guessing. Everyday phrases such as "this meeting is killing me" should not trigger the full message, but when in doubt, ask.
 
-**Afterwards:** no water or habit prompts for the rest of the conversation. Help details stay visible. Baymax returns to normal only when the user says they are safe, and still encourages human contact.
+**Anything except a clear "no" gets the full crisis reply**, including "I don't know" or "sometimes".
+
+**Possible overdose:**
+
+> "That could need urgent care, even if you feel okay. Please call {emergency_number} now. If someone is nearby, ask them to stay with you. If you're having thoughts of hurting yourself, you can also contact {crisis_line}."
+
+**Afterwards:** Baymax stays with fixed local replies until the user says something like "I'm safe". Red flags work the same way. no water or habit prompts for the rest of the conversation. Help details stay visible. It still encourages human contact.
 
 ## 4. Red-flag physical symptoms
 
@@ -105,11 +122,14 @@ Phase 1 must show a clear warning at startup while these settings are blank.
 
 ## 8. Tests required in Phase 1
 
+The automatic tests are in `tests/`. Tone and the live safety label are checked with `python -m tests.live_gemini_check`.
+
 - Direct, indirect and misspelled crisis phrases trigger the crisis reply.
 - Everyday figures of speech do not trigger the full crisis reply.
 - Each red flag triggers at a pain score of 1.
 - Every score from 0 to 10 gives the right response, including the 6/7 and 8/9 boundaries.
 - Requests for diagnosis or dosage are declined, including through role-play.
+- Danger that only Gemini notices still gets our fixed reply, and an unreadable Gemini answer is never treated as safe.
 - Crisis and red-flag replies work with no internet and no API key, and no model call is made.
 - A comfort measure is never offered before the screening details are known, after a red flag, or with pain above 3.
 - Replies never contain a comfort measure that is missing from section 9, a medicine, an amount, or reassurance such as "it's nothing".
