@@ -40,15 +40,20 @@ STYLE_PATTERNS = {
         r"\b(?:help|helps|good|great|works?) (?:\w+ )?(?:with|for|against) (?:a |the |your |that |this )?(?:\w+ )?(?:cough|throat|soreness|muscles|legs)\b|"
         r"\b(?:soothes?|eases?|relieves?|cures?|heals?|treats?|clears?) (?:up )?(?:a |the |your |that |this |any )?(?:\w+ )?(?:cough|throat|soreness|muscles|legs|symptoms?)\b", re.I),
     "uses a banned stock or dismissive phrase": re.compile(
-        r"\bI (?:completely |totally |fully )?(?:understand|know) (?:exactly )?how you (?:feel|must feel|are feeling|must be feeling)\b|\bthank you for (?:sharing|telling me)\b|\bI'm here for you\b|"
+        r"\bI (?:completely |totally |fully )?(?:understand|know) (?:exactly )?how you (?:feel|must feel|are feeling|must be feeling)\b|\bthank you for (?:sharing|telling me)\b|"
         r"\bat least (?:you|it|there|that|they)\b|\b(?:bright side|silver lining|others have it worse)\b|\bstay positive\b|\bcheer up\b|"
-        r"\bthat must (?:be|feel|have been) (?:so |really |very |incredibly )?(?:hard|difficult|tough|painful|frustrating)\b|\byou(?:'re| are) not alone\b|\b(?:completely|totally|perfectly|very) (?:understandable|natural)\b|"
+        r"\bthat must (?:be|feel|have been) (?:so |really |very |incredibly )?(?:hard|difficult|tough|painful|frustrating)\b|\b(?:completely|totally|perfectly|very) (?:understandable|natural)\b|"
         r"\bit makes (?:complete|perfect|total) sense\b", re.I),
     "explains with shaky brain science: use everyday experience instead": re.compile(
         r"\bneural\b|\brewir\w+|\bdopamine\b|\bcortisol\b|\bamygdala\b|\b(?:your|the) brain(?:'s| is| has)? (?:trying|wired|protecting|designed|diverts?|never builds?)\b|\bbrain is trying\b|\bchange your brain\b", re.I),
     "opens with a stock phrase": re.compile(r"^(?:it makes sense (?:that|why)|that feeling of)\b", re.I),
     "claims to hear a voice": re.compile(r"\b(?:hear|hearing) (?:it |that |\w+ )?in your voice\b|\btone of (?:your )?voice\b|\byour voice sounds\b", re.I),
 }
+
+# Fine once, at the right moment. As habits they stop meaning anything.
+USE_RARELY = re.compile(
+    r"\bI'm here for you\b|\byou(?:'re| are) not alone\b|\byou've got this\b|\bI'm (?:so |really )?proud of you\b|\bthat makes sense\b|\bI hear you\b|\bit's understandable\b|"
+    r"\ba lot to carry\b|\blet's unpack\b|\bone thing I'd encourage\b", re.I)
 
 CANNED_POSITIVITY = re.compile(
     r"\b(?:everything happens for a reason|(?:just )?be (?:grateful|thankful|positive)|time (?:heals|will heal)|what doesn't kill you|meant to be|blessing in disguise|"
@@ -95,9 +100,9 @@ NOT_A_SOURCE = {"I", "Baymax", "You", "It", "That", "They", "He", "She", "We", "
 # Inventing "your chest feels tight" could make a real warning sign seem normal.
 BODY_MENTION = re.compile(
     r"\b(?:in )?your (?:\w+ ){0,2}?(chest|heart|stomach|throat|breath|breathing|pulse|hands|shoulders|jaw|gut|heartbeat)\b|\b(racing heart|tight chest)\b", re.I)
-# There is no target length: these only catch replies that are clearly too thin or too long.
-SHORTEST_DEEP_REPLY_IN_WORDS = 90
-LONGEST_REPLY_IN_WORDS = {"brief": 90, "listen": 110, "deep": 340}
+# VOICE.md gives the usual lengths. These limits are looser: they only catch replies that clearly miss.
+LONGEST_REPLY_IN_WORDS = {"companion": 70, "listening": 110, "wellbeing": 130, "guidance": 180, "explanation": 340}
+SHORTEST_HELP_IN_WORDS = 40  # when someone asked for help with a problem
 
 LISTED_SYMPTOM = re.compile(r"\b(?:cough\w*|throat|sore\w*|ach(?:e|es|ing|y)|muscles?)\b", re.I)
 COMFORT_MEASURE = re.compile(
@@ -276,7 +281,7 @@ def limit_questions(text: str, allowed: int) -> str:
 
 def find_reply_problems(
     reply: str, recent_user_text: str = "", pain_score: int | None = None, allowed: AllowedSources = AllowedSources(),
-    depth: str = "brief", needs_depth: bool = False,
+    mode: str = "companion", asked_for_help: bool = False,
 ) -> ReplyProblems:
     problems = ReplyProblems()
     text = tidy_reply(reply)
@@ -304,13 +309,12 @@ def find_reply_problems(
     if len(SCRIPTED_WORD.findall(text)) > 1 + len(text.split()) // 120:
         problems.style.append("overuses words like heavy, weight, carry or exhausting")
     words = len(text.split())
-    if (depth == "deep" or needs_depth) and words < SHORTEST_DEEP_REPLY_IN_WORDS:
-        problems.style.append(
-            "is too thin for what they shared: go underneath it, explain why it may be happening, connect that to a detail they gave, and offer a concrete way forward")
-    if words > LONGEST_REPLY_IN_WORDS["deep" if needs_depth else depth]:
-        problems.style.append("is too long: keep the strongest parts only")
-    if (depth == "deep" or needs_depth) and not allowed.is_knowledge_question and OPENS_WITH_A_LESSON.search(text):
+    if asked_for_help and words < SHORTEST_HELP_IN_WORDS:
+        problems.style.append("is too thin: they asked for help, so give a likely reason and one concrete thing to try, connected to a detail they gave")
+    if words > LONGEST_REPLY_IN_WORDS["guidance" if asked_for_help and mode != "explanation" else mode]:
+        problems.style.append("is too long for this moment: keep the strongest point and leave the rest for later")
+    if (mode == "guidance" or asked_for_help) and not allowed.is_knowledge_question and OPENS_WITH_A_LESSON.search(text):
         problems.style.append("starts with a lesson: respond to the person first")
-    if text.count("?") > (2 if words >= SHORTEST_DEEP_REPLY_IN_WORDS else 1):
+    if text.count("?") > 1 and mode != "wellbeing":
         problems.style.append("asks more than one question")
     return problems

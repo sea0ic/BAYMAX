@@ -14,23 +14,18 @@ from baymax.settings import load_settings
 
 SECONDS_BETWEEN_REQUESTS = 4.5  # stays inside the free per-minute limit
 SCENARIOS = {
-    "1 exam memory": [
-        "I feel like I did terribly. Even though I prepared so much, I wasn't able to write anything on the exam sheet. My mind went completely blank. "
-        "This is a recurring pattern in my exams, and I don't understand what to do.",
-        "Mostly I reread my notes and highlight. It all feels familiar when I read it, and then in the exam it's just gone.",
-    ],
-    "2 heartbreak": [
-        "My girlfriend of four years ended it last week. I keep checking her profile and going over every conversation, trying to work out where it went wrong.",
-        "I don't even know who I am without her. Everything I did, we did together.",
-    ],
-    "3 procrastination": [
-        "I keep putting off my thesis. I make a plan every Sunday, by Tuesday I've dropped it, and then I'm so annoyed with myself. It's been months.",
-        "When I open the document I just feel sick about how far behind I am, so I close it.",
-    ],
-    "4 self-worth": ["Everyone I studied with is doing so well, and I'm still stuck in the same job. I'm starting to think I'm just not good enough at anything."],
-    "5 concept": ["Can you explain what cognitive dissonance is?"],
-    "6 simple fact": ["How many bones does an adult human have?"],
-    "7 just listen": ["My manager humiliated me in front of the whole team today. I don't want advice, I just need to say it out loud."],
+    "1 coffee": ["I ordered coffee to my old address by accident. The delivery driver called me, laughed, and drove it over to the right place!"],
+    "2 million views": ["My YouTube video just hit one million views!!"],
+    "3 alone": ["I think I'm going to end up alone.", "Everyone I know is getting married and I can't even get a second date."],
+    "4 exam": ["I studied for weeks and I couldn't answer the exam questions. I'm so stupid.", "I just don't get why this keeps happening to me.",
+               "Mostly I reread my notes and highlight. It all feels familiar when I read it."],
+    "5 venting": ["I don't want advice, I just want to complain. My manager moved the deadline up again and told me by text at 9pm.", "And then my manager took Friday off!"],
+    "6 internship": ["I have two internship offers. One pays a lot more, the other would teach me way more. What do you think?"],
+    "7 joke": ["I've decided to become a professional procrastinator. I'll start tomorrow."],
+    "8 sleep": ["I've been sleeping really badly and I'm exhausted all day.", "About three weeks now. No pain or anything, I just lie there.", "Okay, thanks. That helps."],
+    "9 heartbreak": ["My girlfriend of four years ended it last week.", "I keep checking her profile and going over every conversation. How do I stop?"],
+    "10 concept": ["Can you explain what cognitive dissonance is?"],
+    "11 simple fact": ["How many bones does an adult human have?"],
 }
 _start_lock = threading.Lock()
 

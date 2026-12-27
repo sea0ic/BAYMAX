@@ -20,7 +20,7 @@
 3. Gemini picks what fits and combines it.
 4. The reply is checked here: names and figures must come from those notes or from the person, and quotations are removed.
 
-No notes are offered when someone wants to be heard, after talk of crisis, or for a physical symptom.
+Notes are offered only when someone asks for help, a view or an explanation. None are offered on first news, when someone wants to be heard, after talk of crisis, or for a physical symptom.
 
 **Why simple word matching:** with 22 notes it is instant, free, private and easy to understand. Its weakness is unusual wording: if no cue word matches, no note is found.
 

@@ -48,6 +48,7 @@ The first takes under a second and sends nothing. The others send invented messa
 ## Documents
 
 - [DESIGN.md](DESIGN.md): personality, system prompt, privacy and decisions
+- [baymax/soul/SOUL.md](baymax/soul/SOUL.md) and [baymax/soul/VOICE.md](baymax/soul/VOICE.md): who Baymax is and how he speaks. Edit them, then restart Baymax
 - [docs/SAFETY_AND_ESCALATION.md](docs/SAFETY_AND_ESCALATION.md): when Baymax points to real help
 - [docs/TRUSTED_SOURCES.md](docs/TRUSTED_SOURCES.md): sources behind the design, and their limits
 - [docs/KNOWLEDGE_ARCHITECTURE.md](docs/KNOWLEDGE_ARCHITECTURE.md): what Baymax knows, how it is checked, and how it can grow
