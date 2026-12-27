@@ -1,0 +1,22 @@
+# BAYMAX dependencies. Use Python 3.12.
+# Exact versions, so the environment can be rebuilt the same way later.
+
+# Phase 0: load settings from the local .env file
+python-dotenv==1.2.5
+
+# Phase 1: conversational core (Google Gemini client)
+google-genai==3.12.0
+
+# Phase 2: memory uses sqlite3, which ships with Python (nothing to install)
+
+# Phase 3: local speech-to-text
+faster-whisper==1.2.1
+
+# Phase 4: text-to-speech (sends reply text to Microsoft; see DESIGN.md, section 5)
+edge-tts==7.4.3
+
+# Phase 6: scheduled check-ins (3.x is the stable line)
+APScheduler==3.11.4
+
+# Phase 8: desktop window
+PyQt6==6.12.2

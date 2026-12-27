@@ -1,0 +1,493 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BAYMAX — Build Plan & Progress Tracker</title>
+<style>
+  :root{
+    --bg:#f2f8f8; --card:#ffffff; --ink:#1e3336; --muted:#5e7579;
+    --accent:#0e9aa7; --accent-soft:#d9f3f5; --accent-deep:#0a6f7a;
+    --warm:#ff9f43; --warm-soft:#fff2e3; --line:#dcebec;
+    --done:#12b886; --done-soft:#e3f9f1; --shadow:0 6px 22px rgba(14,120,130,.08);
+    --radius:16px;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:"Segoe UI",system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--ink);line-height:1.55}
+  .top{position:sticky;top:0;z-index:20;background:rgba(255,255,255,.92);backdrop-filter:blur(10px);border-bottom:1px solid var(--line);padding:14px 24px;display:flex;align-items:center;gap:20px;flex-wrap:wrap}
+  .brand{display:flex;align-items:center;gap:12px}
+  .orb{width:38px;height:38px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,#bfeef2 55%,#0e9aa7);box-shadow:0 0 0 4px var(--accent-soft);flex:none}
+  .brand h1{margin:0;font-size:18px;letter-spacing:.3px}
+  .brand p{margin:0;font-size:12px;color:var(--muted)}
+  .progress-wrap{margin-left:auto;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+  .bar{width:200px;height:10px;background:var(--accent-soft);border-radius:99px;overflow:hidden}
+  .bar > span{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--accent),var(--done));border-radius:99px;transition:width .35s}
+  .pct{font-weight:700;color:var(--accent-deep);min-width:42px;text-align:right}
+  .btn{border:1px solid var(--line);background:#fff;color:var(--muted);border-radius:10px;padding:7px 12px;font-size:12px;cursor:pointer;transition:.15s}
+  .btn:hover{border-color:var(--accent);color:var(--accent-deep)}
+  .btn.warn:hover{border-color:#e03131;color:#c92a2a}
+  main{max-width:1080px;margin:0 auto;padding:26px 24px 80px}
+  .tabs{display:flex;gap:8px;margin-bottom:22px;flex-wrap:wrap}
+  .tab{border:1px solid var(--line);background:#fff;color:var(--muted);padding:9px 16px;border-radius:99px;cursor:pointer;font-size:13px;font-weight:600;transition:.15s}
+  .tab.active{background:var(--accent);color:#fff;border-color:var(--accent);box-shadow:var(--shadow)}
+  .panel{display:none}
+  .panel.active{display:block}
+  .hero{background:linear-gradient(135deg,#ffffff,#e8f8f9);border:1px solid var(--line);border-radius:var(--radius);padding:24px 26px;box-shadow:var(--shadow);margin-bottom:24px}
+  .hero h2{margin:0 0 8px;font-size:22px}
+  .hero p{margin:0;color:var(--muted);max-width:760px}
+  .chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
+  .chip{background:var(--accent-soft);color:var(--accent-deep);border-radius:99px;padding:5px 12px;font-size:12px;font-weight:600}
+  .chip.warm{background:var(--warm-soft);color:#b96a10}
+  h3.sec{font-size:15px;text-transform:uppercase;letter-spacing:1px;color:var(--muted);margin:28px 0 12px}
+  .flow{display:flex;gap:0;overflow-x:auto;padding:8px 2px 16px}
+  .node{flex:none;min-width:112px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px 12px;cursor:pointer;transition:.15s;text-align:center;position:relative}
+  .node:hover{border-color:var(--accent);transform:translateY(-2px)}
+  .node.done{background:var(--done-soft);border-color:var(--done)}
+  .node .n{font-size:11px;font-weight:700;color:var(--accent-deep)}
+  .node .t{font-size:12px;font-weight:600;margin-top:2px}
+  .arrow{flex:none;align-self:center;color:var(--accent);font-size:18px;padding:0 6px;opacity:.6}
+  .toolbar{display:flex;gap:8px;align-items:center;margin:10px 0 18px;flex-wrap:wrap}
+  .filter{border:1px solid var(--line);background:#fff;color:var(--muted);padding:6px 13px;border-radius:99px;cursor:pointer;font-size:12px;font-weight:600}
+  .filter.active{background:var(--ink);color:#fff;border-color:var(--ink)}
+  .phase{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);margin-bottom:16px;overflow:hidden}
+  .phase.done{border-color:var(--done)}
+  .phead{padding:16px 20px;display:flex;align-items:center;gap:14px;cursor:pointer;user-select:none}
+  .phead:hover{background:#f8fcfc}
+  .pnum{width:42px;height:42px;border-radius:12px;background:var(--accent-soft);color:var(--accent-deep);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:16px;flex:none}
+  .phase.done .pnum{background:var(--done);color:#fff}
+  .ptitle{flex:1}
+  .ptitle h4{margin:0;font-size:16px}
+  .ptitle p{margin:2px 0 0;font-size:12px;color:var(--muted)}
+  .pstat{font-size:12px;font-weight:700;color:var(--muted);white-space:nowrap}
+  .chev{color:var(--muted);transition:transform .2s}
+  .phase.open .chev{transform:rotate(180deg)}
+  .pbody{display:none;padding:0 20px 20px;border-top:1px solid var(--line)}
+  .phase.open .pbody{display:block}
+  .meta{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:16px 0}
+  @media(max-width:680px){.meta{grid-template-columns:1fr}}
+  .box{background:#f7fbfb;border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+  .box .lbl{font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.6px;color:var(--accent-deep);margin-bottom:4px}
+  .box.warm{background:var(--warm-soft);border-color:#f6dfc4}
+  .box.warm .lbl{color:#b96a10}
+  .box p{margin:0;font-size:13px;color:var(--ink)}
+  .tasks{list-style:none;margin:0;padding:0}
+  .tasks li{display:flex;align-items:flex-start;gap:11px;padding:9px 10px;border-radius:10px;transition:.15s}
+  .tasks li:hover{background:#f7fbfb}
+  .tasks input[type=checkbox]{width:18px;height:18px;margin:2px 0 0;accent-color:var(--accent);cursor:pointer;flex:none}
+  .tasks label{cursor:pointer;font-size:13.5px}
+  .tasks .sub{display:block;font-size:12px;color:var(--muted);margin-top:1px}
+  .tasks li.checked label{text-decoration:line-through;color:var(--muted)}
+  .deliv{margin-top:14px;font-size:12.5px;color:var(--muted);border-left:3px solid var(--accent);padding-left:12px}
+  .deliv b{color:var(--ink)}
+  table{width:100%;border-collapse:collapse;background:#fff;border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;box-shadow:var(--shadow);font-size:13.5px}
+  th,td{text-align:left;padding:12px 16px;border-bottom:1px solid var(--line)}
+  th{background:#f0f9fa;color:var(--accent-deep);font-size:12px;text-transform:uppercase;letter-spacing:.5px}
+  tr:last-child td{border-bottom:none}
+  code{background:var(--accent-soft);color:var(--accent-deep);padding:2px 6px;border-radius:6px;font-size:12.5px}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  @media(max-width:760px){.grid{grid-template-columns:1fr}}
+  .card{background:#fff;border:1px solid var(--line);border-radius:var(--radius);padding:18px 20px;box-shadow:var(--shadow)}
+  .card h4{margin:0 0 8px;font-size:15px;color:var(--accent-deep)}
+  .card ul{margin:0;padding-left:18px;font-size:13.5px}
+  .card li{margin-bottom:6px}
+  .note{background:var(--warm-soft);border:1px solid #f6dfc4;border-radius:12px;padding:14px 16px;font-size:13px;margin-top:16px}
+  .foot{text-align:center;color:var(--muted);font-size:12px;margin-top:34px}
+  @media print{.top,.tabs,.toolbar,.btn{display:none}.panel{display:block!important}.pbody{display:block!important}}
+</style>
+</head>
+<body>
+<div class="top">
+  <div class="brand">
+    <div class="orb"></div>
+    <div><h1>BAYMAX</h1><p>Personal Health &amp; Well-being Companion · Build Plan</p></div>
+  </div>
+  <div class="progress-wrap">
+    <div class="bar"><span id="bar"></span></div>
+    <div class="pct" id="pct">0%</div>
+    <button class="btn" id="jumpBtn">Jump to current</button>
+    <button class="btn warn" id="resetBtn">Reset checks</button>
+  </div>
+</div>
+
+<main>
+  <div class="tabs">
+    <button class="tab active" data-panel="roadmap">Roadmap &amp; Progress</button>
+    <button class="tab" data-panel="stack">Stack &amp; Tools</button>
+    <button class="tab" data-panel="claude">Claude Code's Role</button>
+    <button class="tab" data-panel="principles">Vision &amp; Safety</button>
+  </div>
+
+  <!-- ROADMAP -->
+  <div class="panel active" id="roadmap">
+    <div class="hero">
+      <h2>From idea to a live talking companion</h2>
+      <p>A voice-first, Baymax-like companion on your desktop that checks in on your water, mood and pain, remembers patterns over time, talks with you calmly, and nudges you toward real medical help when physical pain gets too much. Tick off tasks as you go — your progress is saved in this browser automatically.</p>
+      <div class="chips">
+        <span class="chip">Voice-first, not a chatbot</span>
+        <span class="chip">Free Google Gemini API (personal key)</span>
+        <span class="chip">Local memory &amp; privacy</span>
+        <span class="chip">Scheduled check-ins</span>
+        <span class="chip warm">Wellbeing, not medical care</span>
+      </div>
+    </div>
+
+    <h3 class="sec">Project flow</h3>
+    <div class="flow" id="flow"></div>
+
+    <h3 class="sec">Phases &amp; tasks</h3>
+    <div class="toolbar">
+      <button class="filter active" data-f="all">All phases</button>
+      <button class="filter" data-f="open">In progress</button>
+      <button class="filter" data-f="done">Completed</button>
+    </div>
+    <div id="phases"></div>
+  </div>
+
+  <!-- STACK -->
+  <div class="panel" id="stack">
+    <div class="hero">
+      <h2>What we'll use</h2>
+      <p>Every piece is free or already yours. The brain runs on your own personal free Google API key — no employer token, no subscription cost — and all health data stays on your machine.</p>
+    </div>
+    <table>
+      <thead><tr><th>Piece</th><th>Tool</th><th>Why this choice</th></tr></thead>
+      <tbody>
+        <tr><td><b>Brain (runtime)</b></td><td><code>Google Gemini API</code> (free tier)</td><td>Free for personal use; generates Baymax's calm, caring replies when you talk to it. Uses your personal key only.</td></tr>
+        <tr><td><b>Build tool</b></td><td><code>Claude Code</code></td><td>Scaffolds the project, writes and debugs every phase's code, and explains the principles as it builds. Not the runtime brain.</td></tr>
+        <tr><td><b>Language</b></td><td><code>Python</code></td><td>Best-supported ecosystem for local speech, scheduling and desktop apps; easy to learn hands-on.</td></tr>
+        <tr><td><b>Listening (STT)</b></td><td><code>faster-whisper</code> (local)</td><td>Runs on your machine — private, offline, no per-minute cloud cost. Turns your voice into text.</td></tr>
+        <tr><td><b>Speaking (TTS)</b></td><td><code>edge-tts</code></td><td>Free, natural, calm voice to speak Baymax's replies aloud.</td></tr>
+        <tr><td><b>Memory</b></td><td><code>SQLite</code> (local file)</td><td>Simple, zero-server database to log mood, water, sleep, pain and spot patterns over time. All data stays local.</td></tr>
+        <tr><td><b>Check-ins</b></td><td><code>APScheduler</code></td><td>Runs proactive morning/evening check-ins on a schedule you control.</td></tr>
+        <tr><td><b>Desktop app</b></td><td><code>PyQt6</code></td><td>Gives Baymax a real window and gentle on-screen presence, later once the voice loop works.</td></tr>
+      </tbody>
+    </table>
+    <div class="note"><b>Project folder:</b> <code>C:\Users\MI\Documents\TECH PROJECTS\BayMax</code> — a personal project, kept separate from company workspaces.</div>
+  </div>
+
+  <!-- CLAUDE CODE -->
+  <div class="panel" id="claude">
+    <div class="hero">
+      <h2>What Claude Code is for</h2>
+      <p>Claude Code is the <b>constructor</b>, not Baymax's brain. It's the tool we use to build, run and refine the app; when you actually talk to Baymax, it's the free Google Gemini API answering through your own key.</p>
+    </div>
+    <div class="grid">
+      <div class="card">
+        <h4>Scaffolding &amp; code</h4>
+        <ul>
+          <li>Creates the project structure in the BayMax folder</li>
+          <li>Writes each phase's Python code: chat core, SQLite memory, voice-in, voice-out, talking loop, scheduler, safety rules, desktop window</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h4>Setup &amp; debugging</h4>
+        <ul>
+          <li>Installs dependencies and wires your personal free Gemini key</li>
+          <li>Runs the app, reads errors, fixes them, tests each phase live</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h4>Hands-on learning</h4>
+        <ul>
+          <li>Explains <i>why</i> each step is taken and which principle applies</li>
+          <li>Lets you see live progress and where everything is running</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h4>Not the runtime brain</h4>
+        <ul>
+          <li>When Baymax talks to you, replies come from the free Google Gemini API via your personal key</li>
+          <li>No employer token, no extra cost beyond the Claude Code access you already have</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <!-- PRINCIPLES -->
+  <div class="panel" id="principles">
+    <div class="hero">
+      <h2>Vision, principles &amp; safety</h2>
+      <p>These are the rules that make it Baymax rather than a generic assistant or a chatbot. Every phase is checked against them.</p>
+    </div>
+    <div class="grid">
+      <div class="card">
+        <h4>Conversation principles</h4>
+        <ul>
+          <li><b>Calm &amp; non-judgmental</b> — warm, gentle, never scolding</li>
+          <li><b>Proactive</b> — checks in on water, mood and pain instead of waiting to be asked</li>
+          <li><b>Expressive</b> — you can just talk and vent freely; voice-first, not a text box</li>
+          <li><b>Structured check-ins</b> — "on a scale of 1 to 10" style questions</li>
+          <li><b>Pattern-aware</b> — notices trends using local memory</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h4>Design principles</h4>
+        <ul>
+          <li><b>Niche &amp; specialized</b> — a wellbeing companion, not a general Jarvis</li>
+          <li><b>Private by default</b> — all health data local; personal API key only</li>
+          <li><b>Free to run</b> — no extra cost, no employer tokens</li>
+          <li><b>Clear, descriptive names</b> — readable code over cryptic identifiers</li>
+          <li><b>Learn by building</b> — understand the why behind each step</li>
+        </ul>
+      </div>
+    </div>
+    <div class="card" style="margin-top:16px">
+      <h4>Safety boundary (non-negotiable)</h4>
+      <ul>
+        <li>Baymax is a <b>wellbeing companion, not a medical provider</b> — it never diagnoses or prescribes.</li>
+        <li>When <b>physical pain gets too much</b> (high pain score or worsening trend), it suggests seeking real medical help.</li>
+        <li>When it detects <b>crisis language</b>, it stops trying to handle it alone and points to real human help / emergency resources.</li>
+        <li>Check-in schedule is <b>user-controlled</b> — you decide if and when it reaches out, with quiet hours.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="foot">BAYMAX build plan · saved locally in this browser · tick tasks freely as you build</div>
+</main>
+
+<script>
+const PHASES = [
+  {
+    n:0, title:"Design, Principles & Setup", short:"Design & Setup",
+    sub:"Lock the personality, safety rules and dev environment before writing code.",
+    why:"Getting the persona and boundaries right first prevents rebuilding the brain later; principles are cheaper to set on paper than in code.",
+    dep:"None — starting point",
+    tasks:[
+      ["Write Baymax's personality & system prompt","calm, non-judgmental, checks in, 1–10 questions, never diagnoses"],
+      ["Define safety & escalation rules","when physical pain is high or crisis language appears, point to real help"],
+      ["Design the memory schema","mood, water, sleep, pain, habits, notes + timestamp"],
+      ["Create project folder & Python virtual environment","C:\\Users\\MI\\Documents\\TECH PROJECTS\\BayMax"],
+      ["Get a personal free Google Gemini API key","personal key only — never an employer token"],
+      ["Set up requirements.txt & version control","clear descriptive names, clean structure"]
+    ],
+    deliv:"A documented design + working, keyed dev environment ready for code."
+  },
+  {
+    n:1, title:"Conversational Core (Text MVP)", short:"Chat Core",
+    sub:"A working Baymax brain you can talk to in the terminal.",
+    why:"Prove the persona and safety behaviour in the simplest surface first, so personality is solid before adding voice or UI.",
+    dep:"Depends on Phase 0",
+    tasks:[
+      ["Wire the Gemini API client with the persona system prompt","your personal free key"],
+      ["Build the terminal chat loop","input → Gemini → calm reply"],
+      ["Add the safety filter for crisis & medical escalation","trigger real-help suggestions when needed"],
+      ["Test persona consistency across several conversations","warm, non-judgmental, never diagnoses"]
+    ],
+    deliv:"A text conversations with a stable Baymax personality and safety guardrails."
+  },
+  {
+    n:2, title:"Local Memory & Pattern Tracking", short:"Memory",
+    sub:"Baymax starts remembering and noticing patterns over time.",
+    why:"Memory is what turns a one-off chat into a companion that 'keeps tabs' and can say you've felt low three days this week.",
+    dep:"Depends on Phase 1",
+    tasks:[
+      ["Create the SQLite database and entries table","local file, all health data stays on your machine"],
+      ["Log structured data from each conversation","mood, water, pain, sleep, free-text notes"],
+      ["Add pattern detection over recent entries","spot trends like repeated low mood or rising pain"],
+      ["Feed recent context back into prompts","so replies feel continuous and personal"]
+    ],
+    deliv:"A persisted local log plus pattern-aware replies."
+  },
+  {
+    n:3, title:"Voice Input (Listening)", short:"Voice In",
+    sub:"Talk to Baymax instead of typing.",
+    why:"Local speech recognition keeps health talk private and avoids cloud transcription costs, fitting the free/private goal.",
+    dep:"Depends on Phase 2",
+    tasks:[
+      ["Install and configure faster-whisper locally","offline, private STT"],
+      ["Build microphone capture with push-to-talk / wake trigger","you control when it listens"],
+      ["Transcribe speech to text and pass it into the core","voice → text → Gemini"]
+    ],
+    deliv:"Baymax can hear and understand your spoken words."
+  },
+  {
+    n:4, title:"Voice Output (Speaking)", short:"Voice Out",
+    sub:"Baymax answers out loud in a calm voice.",
+    why:"A gentle spoken voice is central to the Baymax feeling — caring and present rather than a wall of text.",
+    dep:"Depends on Phase 3",
+    tasks:[
+      ["Set up edge-tts with a calm voice","free, natural speech"],
+      ["Play replies aloud with gentle pacing","soft, unhurried delivery"],
+      ["Add voice settings","volume, speed, mute"]
+    ],
+    deliv:"Baymax speaks its replies aloud."
+  },
+  {
+    n:5, title:"The Full Talking Loop", short:"Talking Loop",
+    sub:"Seamless back-and-forth conversation: listen → think → speak.",
+    why:"This is the moment it stops being a chatbot and becomes a talking companion; turn-taking is what makes it feel alive.",
+    dep:"Depends on Phase 4",
+    tasks:[
+      ["Combine STT → Gemini → TTS into one continuous loop","full voice conversation"],
+      ["Add turn-taking & listening-state cues","visual or spoken 'I'm listening'"],
+      ["Handle interrupts / barge-in","you can stop it mid-reply"],
+      ["Tune latency so conversation feels natural","quick, calm responses"]
+    ],
+    deliv:"A working voice-first conversation with Baymax."
+  },
+  {
+    n:6, title:"Scheduled & Proactive Check-ins", short:"Check-ins",
+    sub:"Baymax reaches out on its own — water, mood, pain.",
+    why:"Proactive check-ins are the defining Baymax trait: it cares for you without you having to ask.",
+    dep:"Depends on Phase 5",
+    tasks:[
+      ["Set up APScheduler for morning & evening routines","background scheduling"],
+      ["Write the water, mood and pain (1–10) check-in prompts","gentle, structured questions"],
+      ["Make the schedule user-configurable","on/off and times you choose"],
+      ["Add quiet hours & snooze","check-ins respect your time"]
+    ],
+    deliv:"Baymax proactively checks in on a schedule you control."
+  },
+  {
+    n:7, title:"Health, Well-being & Safety Features", short:"Health & Safety",
+    sub:"Deeper tracking and firm medical-escalation boundaries.",
+    why:"Trust matters most with health data: clear escalation and hard 'no diagnosis' rules protect you and keep Baymax a safe companion.",
+    dep:"Depends on Phase 6",
+    tasks:[
+      ["Add symptom & pain logging with a simple trend view","see how you've been over time"],
+      ["Implement medical-help suggestion on high/worsening pain","nudges you toward real care when it's too much"],
+      ["Implement crisis-language detection → real help resources","never tries to handle crises alone"],
+      ["Enforce the hard rule: no diagnosis, no prescriptions","wellbeing companion only"],
+      ["Verify all health data remains local","no cloud storage of personal health logs"]
+    ],
+    deliv:"A trustworthy wellbeing companion with clear safety guardrails."
+  },
+  {
+    n:8, title:"Desktop App & Baymax Presence", short:"Desktop App",
+    sub:"Give Baymax a gentle on-screen home.",
+    why:"A real window with a calm presence makes it feel like a companion in the room, layered onto a brain and voice that already work.",
+    dep:"Depends on Phase 7",
+    tasks:[
+      ["Build the PyQt6 main window with soft Baymax visuals","clean, calm interface"],
+      ["Add presence animation & greeting on launch","welcomes you when you open it"],
+      ["Add controls: Talk now, Check-in now, History, Settings","quick access to core actions"],
+      ["Optional: system tray & start-on-login","always reachable"]
+    ],
+    deliv:"A desktop app that feels like Baymax is present with you."
+  },
+  {
+    n:9, title:"Hardening, Testing & Live Launch", short:"Live Launch",
+    sub:"Make it reliable and start using it every day.",
+    why:"Real daily use surfaces edge cases no test does; hardening turns a prototype into something you can actually lean on.",
+    dep:"Depends on Phase 8",
+    tasks:[
+      ["Add error handling & offline fallback","graceful behaviour when a service is down"],
+      ["Write tests for memory, safety and the voice loop","protect the critical paths"],
+      ["Create a one-click launcher","open Baymax without fuss"],
+      ["Run a daily-use trial and tune persona, schedule & voice","shape it around how you actually live"],
+      ["Go live on your desktop","Baymax is your everyday companion"]
+    ],
+    deliv:"A stable, personal Baymax running live on your desktop."
+  }
+];
+
+const KEY = "baymax_plan_checks_v1";
+let checks = {};
+try { checks = JSON.parse(localStorage.getItem(KEY)) || {}; } catch(e){ checks = {}; }
+
+const flowEl = document.getElementById("flow");
+const phasesEl = document.getElementById("phases");
+let filter = "all";
+let openPhase = 0;
+
+function taskId(p, i){ return `p${p}-t${i}`; }
+function phaseDone(p){
+  return PHASES[p].tasks.every((_,i)=>!!checks[taskId(p,i)]);
+}
+function phaseCount(p){
+  return PHASES[p].tasks.filter((_,i)=>!!checks[taskId(p,i)]).length;
+}
+function totalTasks(){ return PHASES.reduce((s,p)=>s+p.tasks.length,0); }
+function doneTasks(){ return PHASES.reduce((s,p,i)=>s+phaseCount(i),0); }
+function save(){ try{ localStorage.setItem(KEY, JSON.stringify(checks)); }catch(e){} }
+
+function renderProgress(){
+  const total = totalTasks(), done = doneTasks();
+  const pct = total ? Math.round(done/total*100) : 0;
+  document.getElementById("bar").style.width = pct + "%";
+  document.getElementById("pct").textContent = pct + "% (" + done + "/" + total + ")";
+}
+
+function renderFlow(){
+  flowEl.innerHTML = "";
+  PHASES.forEach((p,i)=>{
+    const n = document.createElement("div");
+    n.className = "node" + (phaseDone(i) ? " done" : "");
+    n.innerHTML = `<div class="n">PHASE ${p.n}</div><div class="t">${p.short}</div>`;
+    n.onclick = ()=>{ openPhase = i; filter = "all"; syncFilters(); render(); document.getElementById("phase-"+i).scrollIntoView({behavior:"smooth",block:"center"}); };
+    flowEl.appendChild(n);
+    if(i < PHASES.length-1){
+      const a = document.createElement("div"); a.className="arrow"; a.textContent="→"; flowEl.appendChild(a);
+    }
+  });
+}
+
+function render(){
+  renderProgress();
+  renderFlow();
+  phasesEl.innerHTML = "";
+  PHASES.forEach((p,i)=>{
+    if(filter==="open" && phaseDone(i)) return;
+    if(filter==="done" && !phaseDone(i)) return;
+    const cnt = phaseCount(i), n = p.tasks.length;
+    const card = document.createElement("div");
+    card.className = "phase" + (phaseDone(i) ? " done" : "") + (openPhase===i ? " open" : "");
+    card.id = "phase-" + i;
+    let tasksHtml = p.tasks.map((t,ti)=>{
+      const id = taskId(i,ti), checked = !!checks[id];
+      return `<li class="${checked?'checked':''}">
+        <input type="checkbox" id="${id}" ${checked?'checked':''}>
+        <label for="${id}">${t[0]}<span class="sub">${t[1]}</span></label>
+      </li>`;
+    }).join("");
+    card.innerHTML = `
+      <div class="phead">
+        <div class="pnum">${p.n}</div>
+        <div class="ptitle"><h4>Phase ${p.n} — ${p.title}</h4><p>${p.sub}</p></div>
+        <div class="pstat">${cnt}/${n} ${cnt===n?'✓':''}</div>
+        <div class="chev">▾</div>
+      </div>
+      <div class="pbody">
+        <div class="meta">
+          <div class="box"><div class="lbl">Why / Principle</div><p>${p.why}</p></div>
+          <div class="box warm"><div class="lbl">Depends on</div><p>${p.dep}</p></div>
+        </div>
+        <ul class="tasks">${tasksHtml}</ul>
+        <div class="deliv"><b>Deliverable:</b> ${p.deliv}</div>
+      </div>`;
+    card.querySelector(".phead").onclick = ()=>{ openPhase = (openPhase===i ? -1 : i); render(); };
+    card.querySelectorAll("input[type=checkbox]").forEach(cb=>{
+      cb.onchange = ()=>{ checks[cb.id] = cb.checked; save(); render(); };
+    });
+    phasesEl.appendChild(card);
+  });
+}
+
+function syncFilters(){
+  document.querySelectorAll(".filter").forEach(b=>b.classList.toggle("active", b.dataset.f===filter));
+}
+document.querySelectorAll(".filter").forEach(b=>{
+  b.onclick = ()=>{ filter = b.dataset.f; syncFilters(); render(); };
+});
+document.querySelectorAll(".tab").forEach(t=>{
+  t.onclick = ()=>{
+    document.querySelectorAll(".tab").forEach(x=>x.classList.remove("active"));
+    document.querySelectorAll(".panel").forEach(x=>x.classList.remove("active"));
+    t.classList.add("active");
+    document.getElementById(t.dataset.panel).classList.add("active");
+  };
+});
+document.getElementById("resetBtn").onclick = ()=>{
+  if(confirm("Reset all ticked tasks?")){ checks = {}; save(); render(); }
+};
+document.getElementById("jumpBtn").onclick = ()=>{
+  let cur = 0;
+  for(let i=0;i<PHASES.length;i++){ if(phaseDone(i)) cur = i+1; }
+  cur = Math.min(cur, PHASES.length-1);
+  filter = "all"; openPhase = cur; syncFilters(); render();
+  document.getElementById("phase-"+cur).scrollIntoView({behavior:"smooth",block:"center"});
+};
+render();
+</script>
+</body>
+</html>
