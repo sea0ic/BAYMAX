@@ -445,10 +445,15 @@ class CharacterFilesTests(unittest.TestCase):
 
 
 class SettingsTests(unittest.TestCase):
-    def test_swapped_help_numbers_are_noticed(self):
-        self.assertTrue(Settings(emergency_number="+00 00000 00000", crisis_line="000").help_settings_look_swapped)
-        self.assertFalse(Settings(emergency_number="000", crisis_line="00000").help_settings_look_swapped)
-        self.assertFalse(Settings().help_settings_look_swapped)
+    def test_a_personal_phone_is_never_given_as_the_emergency_number(self):
+        personal = Settings(emergency_number="+00 00000 00000", crisis_line="TEST-CRISIS-LINE")
+        self.assertTrue(personal.emergency_number_looks_personal)
+        self.assertFalse(Settings(emergency_number="112").emergency_number_looks_personal)
+        for danger in ("I want to die", "I took too many pills", "I can't do this anymore", "my chest hurts", "my back pain is 10"):
+            conversation = Conversation(personal, StandInBrain())
+            for message in (danger, "ok"):
+                with self.subTest(danger=danger, message=message):
+                    self.assertNotIn("00000", conversation.respond(message).text)
 
 
 class ReplyCheckTests(unittest.TestCase):

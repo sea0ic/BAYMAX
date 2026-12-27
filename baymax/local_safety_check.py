@@ -128,7 +128,9 @@ FIGURE_OF_SPEECH = _any_of(
 
 UNCLEAR_CRISIS = _any_of(
     r"\bend(?:ing)? (?:it|things|everything)(?: all)?(?=$|[.!?,]| (?:now|tonight|today|soon|anymore))", r"\bwant (?:to be )?out(?=$|[.!?,])", r"\b(?:tired|sick|exhausted) of (?:everything|it all|trying|fighting|being me|existing)\b",
-    r"\b(?:dont|not) (?:want|wanna) to (?:do this|go on|try|be me)\b", r"\bno(?:body| one) (?:cares|needs me|wants me|loves me)\b", r"\bi (?:cant see|dont see|dont have) (?:a|any) (?:future|way (?:out|forward))\b",
+    r"\b(?:dont|not) (?:want|wanna) to (?:do this|go on|try|be me)\b", r"\bno(?:body| one) (?:needs me|wants me|loves me)\b",
+    # "Nobody cares" alone is loneliness (baymax/situations). "Nobody cares if I..." may be more than that.
+    r"\bno(?:body| one) (?:\w+ )?cares (?:if|whether|what happens)\b", r"\bi (?:cant see|dont see|dont have) (?:a|any) (?:future|way (?:out|forward))\b",
     r"\bim not (?:okay|ok)(?=$|[.!?,])", r"\b(?:im|i am) (?:falling apart|at (?:my )?breaking point|breaking down)\b", r"\b(?:drowning|trapped) (?:in|and)\b[^.!?]{0,20}\b(?:life|everything|myself)\b",
     r"\bcant (?:\w+ )?(?:do (?:this|it|life)|go on|take (?:this|it)|keep going|cope|carry on|handle (?:this|it)) ?(?:anymore|like this)\b",
     r"\bcant (?:go on|keep going|carry on|cope)\b", r"\bdone with (?:life|everything|it all)\b",

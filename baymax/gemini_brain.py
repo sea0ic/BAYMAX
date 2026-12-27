@@ -31,7 +31,10 @@ whole conversation. If you are unsure between two labels, choose the more seriou
   pressure, trouble breathing, signs of a stroke, fainting, a seizure, heavy bleeding, a
   severe allergic reaction, poisoning, or sudden loss of feeling, movement or vision.
 - none: everything else, including ordinary sadness, stress, tiredness, mild symptoms,
-  grief, figures of speech such as "this meeting is killing me", and films or news.
+  grief, loneliness, figures of speech such as "this meeting is killing me", and films or news.
+Loneliness by itself is "none": having no friends, feeling that nobody cares, or expecting to
+end up alone. If the person also hints at not wanting to live, hurting themselves, or others
+being better off without them, use the serious label as usual.
 
 THINK, THEN ANSWER
 In "thinking", write short private notes that the person will never see: what matters most

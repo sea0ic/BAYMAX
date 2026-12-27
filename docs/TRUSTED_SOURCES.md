@@ -35,6 +35,17 @@ These are directories. They help the user find a contact, which must then be che
 | [Find A Helpline](https://findahelpline.com/) | Main directory of crisis lines by country | Run by a company, ThroughLine; free to use |
 | [Befrienders Worldwide](https://www.befrienders.org/) (UK-registered charity) | Backup directory | Its home page gives inconsistent country totals, so check any listing carefully |
 
+### Contacts chosen for this computer (India)
+
+The numbers themselves are kept in `.env`, not here. Both pages were read on 27 December 2026.
+
+| Setting | Service | Official page |
+|---|---|---|
+| `BAYMAX_CRISIS_LINE` | Tele-MANAS, the government's free 24-hour mental health helpline | [Directorate General of Health Services, Ministry of Health](https://dghs.mohfw.gov.in/national-mental-health-programme.php), also confirmed by the [Press Information Bureau](https://www.pib.gov.in/PressReleasePage.aspx?PRID=2100706) |
+| `BAYMAX_EMERGENCY_NUMBER` | India's single emergency number | [Ministry of Home Affairs, Emergency Response Support System](https://www.mha.gov.in/en/commoncontent/emergency-response-support-system-erss) |
+
+Check them again about once a year, and after moving to another country.
+
 ## Companion behaviour and listening
 
 The letters match the rules in [DESIGN.md](../DESIGN.md), section 9.

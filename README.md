@@ -41,6 +41,7 @@ Messages go to Google Gemini unless the local safety check handles them, and peo
 .\.venv\Scripts\python.exe -m unittest discover -s tests -t .
 .\.venv\Scripts\python.exe -m tests.live_gemini_check
 .\.venv\Scripts\python.exe -m tests.live_scenarios
+.\.venv\Scripts\python.exe -m tests.scenarios.live_loneliness
 ```
 
 The first takes under a second and sends nothing. The others send invented messages to Gemini and take one to four minutes; run one at a time, because of the free limit.
@@ -49,6 +50,7 @@ The first takes under a second and sends nothing. The others send invented messa
 
 - [DESIGN.md](DESIGN.md): personality, system prompt, privacy and decisions
 - [baymax/soul/SOUL.md](baymax/soul/SOUL.md) and [baymax/soul/VOICE.md](baymax/soul/VOICE.md): who Baymax is and how he speaks. Edit them, then restart Baymax
+- [baymax/situations/loneliness.md](baymax/situations/loneliness.md): how Baymax responds to loneliness
 - [docs/SAFETY_AND_ESCALATION.md](docs/SAFETY_AND_ESCALATION.md): when Baymax points to real help
 - [docs/TRUSTED_SOURCES.md](docs/TRUSTED_SOURCES.md): sources behind the design, and their limits
 - [docs/KNOWLEDGE_ARCHITECTURE.md](docs/KNOWLEDGE_ARCHITECTURE.md): what Baymax knows, how it is checked, and how it can grow

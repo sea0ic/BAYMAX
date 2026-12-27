@@ -80,8 +80,8 @@ def check_settings() -> str:
         if not os.getenv(setting_name, "").strip():
             print(f"[TODO] Add {setting_name} to .env (needed before Phase 1)")
     from baymax.settings import load_settings
-    if load_settings().help_settings_look_swapped:
-        report(False, "The emergency number and crisis line in .env look swapped")
+    if load_settings().emergency_number_looks_personal:
+        report(False, "BAYMAX_EMERGENCY_NUMBER in .env looks like a personal phone number")
     api_key = os.getenv(KEY_NAME, "").strip()
     if api_key:
         report(True, f"{KEY_NAME} is set (value hidden)")

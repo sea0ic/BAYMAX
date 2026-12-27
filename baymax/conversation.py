@@ -12,6 +12,7 @@ from baymax.reply_check import (
     GIVES_ADVICE, KNOWLEDGE_QUESTION, SAFE_FALLBACK_REPLY, USE_RARELY, AllowedSources, break_into_paragraphs, drop_mood_scale, find_reply_problems, limit_questions, recites,
     remove_advice, remove_problem_sentences, split_sentences, tidy_reply)
 from baymax.settings import Settings
+from baymax.situations import loneliness
 
 MAXIMUM_REMEMBERED_MESSAGES = 60  # thirty exchanges, so patterns within a conversation stay visible
 MODEL_NOTICED_DANGER = re.compile(
@@ -42,6 +43,7 @@ class Reply:
     source: str  # "local safety", "Gemini", "Gemini safety label, fixed reply", "local fallback" or "Gemini unavailable"
     show_help_details: bool = False
     notes_offered: tuple[str, ...] = ()  # reviewed notes given to Gemini for this reply
+    situation: str = ""  # the situation file used, if any
     faults_found: tuple[str, ...] = ()  # style faults left, or sentences removed, after the retry
 
 
@@ -61,6 +63,8 @@ class Conversation:
         self._follow_ups_shown = 0
         self._be_extra_gentle = False
         self._asked_for_help_last_time = False
+        self._talked_about_loneliness = False
+        self._asked_why_lonely = False
         self._last_reply_had_question = False
         self._wants_to_be_heard = False
 
@@ -127,6 +131,10 @@ class Conversation:
         self._note_what_they_want(message)
         only_listen = self._wants_to_be_heard or self._be_extra_gentle
 
+        lonely_step = self._loneliness_step(message)
+        if lonely_step:
+            return self._answer_loneliness(message, history, " ".join(user_messages), lonely_step)
+
         is_physical = bool(PHYSICAL_WORD.search(normalise(message)))  # symptoms get safety wording, never theories
         text_plain = normalise(message)
         asked_for_help = bool(ASKS_FOR_HELP.search(text_plain)) and not only_listen and not is_physical and bool(ABOUT_THEMSELVES.search(text_plain))
@@ -188,7 +196,53 @@ class Conversation:
         # Extra care: if the reply itself mentions urgent help, show the real contacts too.
         noticed_danger = bool(MODEL_NOTICED_DANGER.search(text))
         self._be_extra_gentle = self._be_extra_gentle or noticed_danger
-        return Reply(text, "Gemini", self._be_extra_gentle, tuple(note.topic for note in notes), tuple(problems.all))
+        return Reply(text, "Gemini", self._be_extra_gentle, tuple(note.topic for note in notes), faults_found=tuple(problems.all))
+
+    def _loneliness_step(self, message: str) -> loneliness.Step | None:
+        """Decide whether the loneliness file applies, and what the person needs next."""
+        just_asked_why, self._asked_why_lonely = self._asked_why_lonely, False
+        if self._be_extra_gentle or PHYSICAL_WORD.search(normalise(message)):
+            return None  # after a crisis, or for a symptom, the existing careful rules apply
+        if loneliness.mentions_loneliness(message):
+            step = loneliness.next_step(message, self._talked_about_loneliness, self._wants_to_be_heard)
+            self._talked_about_loneliness = True
+        elif just_asked_why and len(message.split()) > WORDS_IN_A_SHORT_ANSWER and not WINDING_DOWN.search(normalise(message)):
+            step = loneliness.Step.RESPOND
+        else:
+            return None
+        self._asked_why_lonely = step is loneliness.Step.ASK
+        return step
+
+    def _answer_loneliness(self, message: str, history: list[tuple[str, str]], all_user_text: str, step: loneliness.Step) -> Reply:
+        guidance = f"THE SITUATION IS LONELINESS. Follow these directions:\n{loneliness.DIRECTIONS}\nRIGHT NOW: {loneliness.GUIDANCE[step]}"
+        if not loneliness.is_only_loneliness(message):
+            guidance += loneliness.CHECK_THE_REST_FIRST
+        said_before = [said for speaker, said in self._history if speaker == "model"]
+        extra = ""
+        problems: list[str] = []
+        for _ in range(2):
+            try:
+                answer = self._brain.reply(history, guidance + extra)
+            except BrainUnavailable as reason:
+                if problems:
+                    break  # the first draft was not good enough, so the backup reply is used
+                return Reply(str(reason), "Gemini unavailable", show_help_details=True)
+            if answer.danger != "none" and not (answer.danger == "possible_crisis" and loneliness.is_only_loneliness(message)):
+                return self._answer_danger_noticed_by_model(answer.danger)
+            text = tidy_reply(answer.text)
+            checked = find_reply_problems(text, all_user_text, self._latest_pain_score, mode="listening")
+            problems = checked.all + loneliness.find_problems(text, step, all_user_text)
+            if step is loneliness.Step.LISTEN and any(GIVES_ADVICE.search(sentence) for sentence in split_sentences(text)):
+                problems.append("gives advice, but they only want to be heard")
+            if recites(text, EXAMPLE_LINES) or any(recites(text, said, WORDS_IN_A_REPEATED_LINE) for said in said_before):
+                problems.append("repeats a line you have used or were given as an example")
+            if not problems:
+                self._remember(message, text)
+                return Reply(text, "Gemini", situation="loneliness")
+            extra = f"\n- Your draft {'; it also '.join(problems)}. Write a better reply that avoids this.\nYour draft was: {text}"
+        text = loneliness.BACKUP_REPLIES[step]
+        self._remember(message, text)
+        return Reply(text, "loneliness file, backup reply", situation="loneliness", faults_found=tuple(problems))
 
     def _note_what_they_want(self, message: str) -> None:
         text = normalise(message)

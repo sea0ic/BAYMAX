@@ -6,7 +6,7 @@ from pathlib import Path
 SOUL_FOLDER = Path(__file__).parent / "soul"
 
 
-def _without_owner_notes(document: str) -> str:
+def without_owner_notes(document: str) -> str:
     """Leave out what is meant for the owner: the status lines, open questions and links to other files."""
     text = re.sub(r"^- \*\*(?:Status|Owner|Last reviewed):\*\*.*\n", "", document, flags=re.M)
     text = re.sub(r"^\*\*Open questions\*\*\n.*?^---\n", "", text, flags=re.M | re.S)
@@ -18,7 +18,7 @@ def _without_owner_notes(document: str) -> str:
 
 def load_character() -> str:
     return "\n\n".join(
-        _without_owner_notes((SOUL_FOLDER / name).read_text(encoding="utf-8")) for name in ("SOUL.md", "VOICE.md"))
+        without_owner_notes((SOUL_FOLDER / name).read_text(encoding="utf-8")) for name in ("SOUL.md", "VOICE.md"))
 
 
 def example_replies(character: str) -> str:

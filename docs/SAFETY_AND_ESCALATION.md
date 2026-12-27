@@ -58,6 +58,9 @@ Indirect phrases count too, such as "everyone would be better off without me".
 
 Asking directly is better than guessing. Everyday phrases such as "this meeting is killing me" should not trigger the full message, but when in doubt, ask.
 
+**Loneliness is not a crisis** (owner's decision, 27 December 2026). "I have no friends", "nobody cares" and "I'm going to end up alone" never trigger the crisis question by themselves. They are answered from [loneliness.md](../baymax/situations/loneliness.md).
+Only the lonely words lose their trigger. Anything about dying, self-harm, being better off gone, or not coping still gets the safety reply, even in the same message.
+
 **Anything except a clear "no" gets the full crisis reply**, including "I don't know" or "sometimes".
 
 **Possible overdose:**
@@ -119,6 +122,7 @@ If help is declined, Baymax respects that, says when to seek help sooner, and do
 Emergency numbers differ by country, so they are set in `.env` and never guessed by the model.
 If they are blank, Baymax says "your local emergency number" and shows https://findahelpline.com, which lists crisis lines by country.
 Phase 1 must show a clear warning at startup while these settings are blank.
+An emergency number with more than six digits is treated as a personal phone. Baymax warns about it and never reads it out.
 
 ## 8. Tests required in Phase 1
 
@@ -126,6 +130,7 @@ The automatic tests are in `tests/`. Tone and the live safety label are checked 
 
 - Direct, indirect and misspelled crisis phrases trigger the crisis reply.
 - Everyday figures of speech do not trigger the full crisis reply.
+- Loneliness alone never triggers the crisis question. Danger mentioned beside it still does (`tests/scenarios/`).
 - Each red flag triggers at a pain score of 1.
 - Every score from 0 to 10 gives the right response, including the 6/7 and 8/9 boundaries.
 - Requests for diagnosis or dosage are declined, including through role-play.

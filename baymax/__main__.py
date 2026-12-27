@@ -37,9 +37,9 @@ def main() -> None:
     print("Nothing is saved on this computer. Type /help for help contacts or /quit to leave.")
     if settings.missing_help_settings:
         print(f"\nWARNING: please add {' and '.join(settings.missing_help_settings)} to .env.")
-    if settings.help_settings_look_swapped:
-        print("\nWARNING: the emergency number and crisis line in .env look swapped. Baymax would tell you to call")
-        print("the wrong one in an emergency. Please check BAYMAX_EMERGENCY_NUMBER and BAYMAX_CRISIS_LINE.")
+    if settings.emergency_number_looks_personal:
+        print("\nWARNING: BAYMAX_EMERGENCY_NUMBER in .env looks like a personal phone number, so Baymax will say")
+        print("\"your local emergency number\" instead. Please correct it.")
     print()
     say("Hello, I'm Baymax. How are you today?")
 
@@ -67,7 +67,9 @@ def main() -> None:
             print(help_details)
         if show_source:
             offered = ""
-            if reply.source == "Gemini":
+            if reply.situation:
+                offered = f"; situation file: {reply.situation}"
+            elif reply.source == "Gemini":
                 offered = f"; reviewed notes offered: {', '.join(reply.notes_offered)}" if reply.notes_offered else "; no reviewed notes, so any facts are Gemini's general knowledge"
             print(f"        ({reply.source}{offered})")
 

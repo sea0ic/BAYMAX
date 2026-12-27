@@ -1,0 +1,9 @@
+[
+  {"name": "fear of ending up alone", "turns": [{"say": "I think I'm going to end up alone", "step": "Ask"}]},
+  {"name": "no friends, then says so again", "turns": [
+    {"say": "I have no friends and nobody notices me", "step": "Ask"},
+    {"say": "I moved cities for work and everyone already has their own group", "step": "Respond"},
+    {"say": "I already told you, I feel lonely", "step": "Reassure"}]},
+  {"name": "nobody cares", "turns": [{"say": "Nobody cares about me", "step": "Ask"}]},
+  {"name": "reason given at once", "turns": [{"say": "I feel so lonely since my best friend moved abroad", "step": "Reassure"}]}
+]

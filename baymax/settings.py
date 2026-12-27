@@ -19,6 +19,8 @@ class Settings:
 
     @property
     def emergency_contact(self) -> str:
+        if self.emergency_number_looks_personal:  # never send someone in danger to a private phone
+            return "your local emergency number"
         return self.emergency_number or "your local emergency number"
 
     @property
@@ -34,11 +36,9 @@ class Settings:
         return [name for name, value in named_values.items() if not value]
 
     @property
-    def help_settings_look_swapped(self) -> bool:
-        """Emergency numbers are short. A long one here, beside a short crisis line, is probably a mix-up."""
-        def digits(value: str) -> int:
-            return sum(character.isdigit() for character in value)
-        return digits(self.emergency_number) > 6 and 0 < digits(self.crisis_line) <= 3
+    def emergency_number_looks_personal(self) -> bool:
+        """Emergency numbers are short, such as 112. A long one is probably someone's phone."""
+        return sum(character.isdigit() for character in self.emergency_number) > 6
 
 
 def load_settings() -> Settings:

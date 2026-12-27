@@ -38,6 +38,9 @@ Gemini receives three files, in this order. `baymax/character.py` and `baymax/ge
 | [baymax/soul/VOICE.md](baymax/soul/VOICE.md) | How he speaks: length, the four modes, questions, humour, when to stop |
 | [baymax/system_prompt.txt](baymax/system_prompt.txt) | Rules that always apply, including every safety limit. It comes last and wins |
 
+A **situation file** is added only when it is needed. So far there is one, [loneliness.md](baymax/situations/loneliness.md): ask why once, say that the feeling is normal, then suggest one small step towards other people.
+*Why a separate file:* directions for one situation would otherwise influence every conversation. The safety check always runs before it.
+
 Each rule lives in one file. The status lines, open questions and link tables in the first two are for the owner and are not sent.
 **The safety limits stay written out in full in the third file**, because Gemini cannot open a link to the safety document.
 An automatic test checks that every section of the rules file is listed here:
