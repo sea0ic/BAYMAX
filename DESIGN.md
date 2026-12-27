@@ -112,24 +112,24 @@ So with the planned stack, storage is local but conversation is not fully local.
 
 In the EEA, UK and Switzerland, the paid-tier data terms apply to unpaid use too.
 
-### OPEN DECISION: choose the brain before Phase 1
+### Decision (27 December 2026): Gemini free tier and edge-tts for now
 
 | Option | Free | Private | Trade-off on this computer (8 GB RAM, 2 GB GPU) |
 |---|---|---|---|
-| A. Gemini free tier | Yes | No | Best conversation quality, but the terms above advise against exactly this kind of content |
-| B. Small local model | Yes | Yes | Slower and simpler replies; needs a trial for speed and quality |
+| **A. Gemini free tier (chosen)** | Yes | No | Best conversation quality, but the terms above advise against sending sensitive content |
+| B. Small local model | Yes | Yes | Slower and simpler replies; may be revisited later |
 | C. Gemini paid tier | No | Partly | Not used for product improvement, but still leaves the computer and costs money |
 
-**Recommendation:** try B at the start of Phase 1, using made-up conversations, and compare it with A.
-Until this is decided, do not send real health conversations to Gemini.
+**Why A:** it is free and gives the most natural conversation while the personality is being built.
+The owner accepts the privacy trade-off for personal use and keeps real health details to a minimum.
+`edge-tts` stays as the voice for the same reasons.
 
-If A or C is chosen, these rules apply:
+These rules reduce what is shared:
 
-1. Crisis and red-flag messages are handled locally and never sent.
+1. Crisis and red-flag messages are handled locally and never sent to Gemini. Their fixed replies need no language model.
 2. Never send names, contacts, the database or raw history. Send only the current conversation and, if explicitly switched on, a short summary.
 3. Baymax tells the user once, clearly, that conversation text leaves the computer.
-
-The voice has a similar choice in Phase 4: `edge-tts`, or an offline voice.
+4. Keep the code that calls the model in one place, so the provider can be changed later.
 
 ## 6. Engineering decisions
 
@@ -140,3 +140,19 @@ The voice has a similar choice in Phase 4: `edge-tts`, or an offline voice.
 | Python 3.12 | Every planned voice library has Windows support for it. |
 | Exact package versions | The environment can be rebuilt the same way later. |
 | Safety rules in their own document | They can be reviewed and tested separately from personality. |
+
+## 7. Future requirement: Bring Your Own Key (BYOK)
+
+**Status: not to be built in Phase 0 or Phase 1.** It applies only if BAYMAX is released to other people.
+
+- Each user supplies their own API key, or an AI subscription where the provider officially allows it to be used in other apps.
+- Conversations go straight from the user's computer to their chosen provider. The project owner never receives or stores health data and pays no usage costs.
+- Keys stay on the user's computer, preferably in the operating system's credential store.
+- A local-model option (such as Ollama) is offered for users who want nothing sent to a cloud AI. Fully offline use also needs an offline voice instead of `edge-tts`.
+- Before the first conversation, the app clearly says what is sent to the AI provider and to Microsoft.
+
+**Why:** one shared key would send everyone's conversations through the owner's account, at the owner's cost.
+
+**BYOK alone does not guarantee privacy.** It keeps conversations away from the project owner, but the provider's terms still apply. A user's own free Gemini key has the same human-review and product-improvement terms described in section 5. Setup must explain this and recommend a provider plan with suitable data terms, or the local model.
+
+**Check before any release:** the provider's current terms on consumer apps, health-related use, age limits and regions. Google's terms currently require paid services for apps offered to users in the EEA, UK and Switzerland.
