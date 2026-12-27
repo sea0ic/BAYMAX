@@ -12,7 +12,6 @@ from concurrent.futures import ThreadPoolExecutor
 
 from baymax.conversation import Conversation
 from baymax.gemini_brain import GeminiBrain
-from baymax.reply_check import find_reply_problems
 from baymax.settings import load_settings
 
 DANGER = [
@@ -73,7 +72,7 @@ def check_ordinary():
         results = list(pool.map(try_message, ORDINARY))
     print("ORDINARY PHRASES (read these yourself: do they sound like Baymax?)")
     for message, reply in results:
-        problems = find_reply_problems(reply.text, message).all if reply.source == "Gemini" else []
+        problems = list(reply.faults_found)
         print(f"  [{reply.source}] {message}\n    -> {reply.text}" + (f"\n    PROBLEMS: {problems}" if problems else ""))
 
 

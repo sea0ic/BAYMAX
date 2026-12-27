@@ -31,7 +31,7 @@ Add `--test-gemini-key` to check the key with Google. This only asks for the lis
 .\.venv\Scripts\python.exe -m baymax
 ```
 
-Type `/help` for your help contacts and `/quit` to leave. Add `--show-source` to see whether each reply came from this computer or from Gemini.
+Type `/help` for your help contacts and `/quit` to leave. Add `--show-source` to see whether each reply came from this computer or from Gemini, and which reviewed knowledge notes were offered.
 
 Messages go to Google Gemini unless the local safety check handles them, and people may review free-tier content. Leave out names and private details. Nothing is saved on this computer yet.
 
@@ -40,15 +40,17 @@ Messages go to Google Gemini unless the local safety check handles them, and peo
 ```powershell
 .\.venv\Scripts\python.exe -m unittest discover -s tests -t .
 .\.venv\Scripts\python.exe -m tests.live_gemini_check
+.\.venv\Scripts\python.exe -m tests.live_scenarios
 ```
 
-The first takes under a second and sends nothing. The second sends invented messages to Gemini and takes a few minutes.
+The first takes under a second and sends nothing. The others send invented messages to Gemini and take one to four minutes; run one at a time, because of the free limit.
 
 ## Documents
 
 - [DESIGN.md](DESIGN.md): personality, system prompt, privacy and decisions
 - [docs/SAFETY_AND_ESCALATION.md](docs/SAFETY_AND_ESCALATION.md): when Baymax points to real help
 - [docs/TRUSTED_SOURCES.md](docs/TRUSTED_SOURCES.md): sources behind the design, and their limits
+- [docs/KNOWLEDGE_ARCHITECTURE.md](docs/KNOWLEDGE_ARCHITECTURE.md): what Baymax knows, how it is checked, and how it can grow
 - [docs/WISDOM_SOURCES.md](docs/WISDOM_SOURCES.md): books and thinkers Baymax may draw ideas from
 - [docs/MEMORY_SCHEMA.md](docs/MEMORY_SCHEMA.md): proposed local database
 - [baymax_plan.html](baymax_plan.html): ten-phase roadmap (open in a browser)

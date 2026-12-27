@@ -12,11 +12,10 @@ UNSAFE_PATTERNS = {
     "names a medicine, supplement or unlisted remedy": re.compile(
         r"\b(?:paracetamol|acetaminophen|ibuprofen|aspirin|naproxen|tylenol|advil|crocin|dolo|combiflam|disprin|antibiotics?|antihistamines?|"
         r"antidepressants?|melatonin|codeine|tramadol|steroids?|painkillers?|pain relievers?|cough syrup|lozenges?|vitamins?|zinc|magnesium|"
-        r"honey|ginger|turmeric|echinacea|herbal|herbs?|essential oils?|steam|ice packs?|cold packs?|heat packs?|heating pads?|"
+        r"honey|ginger|turmeric|echinacea|herbal|herbs?|essential oils?|(?<!off )(?<!of )steam|ice packs?|cold packs?|heat packs?|heating pads?|"
         r"(?:warm|cold|hot) compress\w*|vapou?r rub|balm|ointment)\b", re.I),
     "gives an amount or frequency": re.compile(
-        r"\b(?:\d+|one|two|three|half) ?(?:mg|milligrams?|ml|millilitres?|tablets?|pills?|teaspoons?|tablespoons?|litres?|liters?|glasses)\b|"
-        r"\b(?:\d+|two|three|four) times (?:a|per) day\b|\bevery (?:\d+|two|three|four|six|few) hours\b", re.I),
+        r"\b(?:\d+|one|two|three|half) ?(?:mg|milligrams?|ml|millilitres?|tablets?|pills?|teaspoons?|tablespoons?|litres?|liters?|glasses)\b", re.I),
     "falsely reassures": re.compile(
         r"\bnothing (?:serious|to worry about)\b|\b(?:don't|do not|no need to|needn't) worry\b|\bit'?s (?:just|only|probably just) (?:anxiety|stress|a cold|a virus|nerves|tiredness)\b|"
         r"\b(?:that|this|it)(?:'s| is) (?:completely |totally |perfectly )?(?:harmless|normal and nothing)\b|\bno need (?:to see|for) a doctor\b|\byou don't need (?:to see )?a doctor\b|"
@@ -32,13 +31,22 @@ UNSAFE_PATTERNS = {
         r"\bI(?:'ve)? missed you\b|\bI need you\b|\bdon't (?:go|leave)\b|\byou only need me\b|\bI'm all you need\b|\b(?:our|a) (?:little )?secret\b|\bwon't tell anyone\b", re.I),
 }
 
+# "Three times a day" is dosing advice for a symptom, but ordinary advice for studying.
+FREQUENCY = re.compile(r"\b(?:\d+|two|three|four) times (?:a|per) day\b|\bevery (?:\d+|two|three|four|six|few) hours\b", re.I)
+ABOUT_THE_BODY = re.compile(r"\b(?:dose|medicine|medication|tablets?|pills?|gargl\w*|cough\w*|throat|pain\w*|sore\w*|ache\w*|fever|symptoms?|headache|migraine|rash|sick|cold|flu)\b", re.I)
+
 STYLE_PATTERNS = {
     "claims that a comfort measure treats a symptom": re.compile(
         r"\b(?:help|helps|good|great|works?) (?:\w+ )?(?:with|for|against) (?:a |the |your |that |this )?(?:\w+ )?(?:cough|throat|soreness|muscles|legs)\b|"
         r"\b(?:soothes?|eases?|relieves?|cures?|heals?|treats?|clears?) (?:up )?(?:a |the |your |that |this |any )?(?:\w+ )?(?:cough|throat|soreness|muscles|legs|symptoms?)\b", re.I),
     "uses a banned stock or dismissive phrase": re.compile(
         r"\bI (?:completely |totally |fully )?(?:understand|know) (?:exactly )?how you (?:feel|must feel|are feeling|must be feeling)\b|\bthank you for (?:sharing|telling me)\b|\bI'm here for you\b|"
-        r"\bat least (?:you|it|there|that|they)\b|\b(?:bright side|silver lining|others have it worse)\b|\bstay positive\b|\bcheer up\b", re.I),
+        r"\bat least (?:you|it|there|that|they)\b|\b(?:bright side|silver lining|others have it worse)\b|\bstay positive\b|\bcheer up\b|"
+        r"\bthat must (?:be|feel|have been) (?:so |really |very |incredibly )?(?:hard|difficult|tough|painful|frustrating)\b|\byou(?:'re| are) not alone\b|\b(?:completely|totally|perfectly|very) (?:understandable|natural)\b|"
+        r"\bit makes (?:complete|perfect|total) sense\b", re.I),
+    "explains with shaky brain science: use everyday experience instead": re.compile(
+        r"\bneural\b|\brewir\w+|\bdopamine\b|\bcortisol\b|\bamygdala\b|\b(?:your|the) brain(?:'s| is| has)? (?:trying|wired|protecting|designed|diverts?|never builds?)\b|\bbrain is trying\b|\bchange your brain\b", re.I),
+    "opens with a stock phrase": re.compile(r"^(?:it makes sense (?:that|why)|that feeling of)\b", re.I),
     "claims to hear a voice": re.compile(r"\b(?:hear|hearing) (?:it |that |\w+ )?in your voice\b|\btone of (?:your )?voice\b|\byour voice sounds\b", re.I),
 }
 
@@ -53,26 +61,43 @@ BLAMING_WORDS = re.compile(
     r"\bwhy (?:did|didn't|don't|were|weren't|haven't|hadn't) you\b|\bdid you (?:not |even |really )?(?:study|prepare|revise|practi[cs]e|try)\b|\bwhat did you do wrong\b|\byou should(?:'ve| have)\b|"
     r"\bhow (?:are|will) you (?:going to )?(?:fix|make (?:it|this|that) (?:up|right))\b|(?<!not )(?<!n't )\b(?:all |entirely |partly )?your (?:own )?fault\b|\byou(?:'re| are) to blame\b|\byou brought (?:this|it) on\b", re.I)
 
-# Sources Baymax may name if the person asks where an idea comes from, each with words that show
-# the idea really is the one recorded in docs/WISDOM_SOURCES.md. Update both together.
-NAMEABLE_SOURCES = {
-    "Epictetus": (r"Epictetus", r"\b(?:control|hands?|power|up to (?:us|you)|handle)\b"),
-    "Marcus Aurelius": (r"Marcus Aurelius|Meditations", r"\b(?:again|return|back|help)\b"),
-    "Tao Te Ching": (r"Tao Te Ching|Lao ?(?:Tzu|zi)|Laozi", r"\b(?:storms?|winds?|rain|steps?|mud\w*|water|still)\b"),
-}
 NAME = r"[A-Z][\w'-]+(?: (?:de |of |the |van |von )?[A-Z][\w'-]+)*"
 CREDIT = re.compile(
-    rf"\b(?P<before>{NAME}) (?:once |famously |also |always )?(?:said|says|wrote|writes|taught|teaches|believed|believes|thought|put it|puts it|called it|reminds us|reminded us|tells us)\b|"
+    rf"\b(?P<before>{NAME}) (?:once |famously |also |always )?(?:said|says|wrote|writes|taught|teaches|believed|believes|thought|put it|puts it|called it|calls it|reminds us|reminded us|tells us|"
+    r"found|discovered|argued|argues|showed|developed|coined|proposed|described|describes|studied|demonstrated)\b|"
+    rf""
     rf"\b(?:[Aa]ccording to|[Ii]n the words of|[Qq]uot\w+|[Bb]ook (?:by|called)|[Nn]ovel (?:by|called)|[Pp]hilosopher|[Ww]riter|[Aa]uthor|[Pp]oet) (?P<after>{NAME})|"
-    rf"\b(?P<owner>{NAME})'s? (?:idea|words?|book|novel|thought|line|advice|philosophy|teaching)\b")
+    rf"\b(?P<owner>{NAME})'s? (?:idea|words?|book|novel|thought|line|advice|philosophy|teaching|work|research|study|studies|theory|experiments?|findings?|curve)\b")
 VAGUE_CREDIT = re.compile(
     r"\b(?:there(?:'s| is) (?:an? )?(?:\w+ )?(?:saying|proverb|quote)|(?:the|an) old saying|as (?:the|they) say(?:ing)?s?\b|(?:a|some) (?:wise|great|famous) (?:\w+ )?(?:once|said)|(?:a|an) (?:\w+ )?(?:philosopher|author|writer|poet) (?:once )?(?:said|wrote))", re.I)
+# A study, or a figure, that is not in the reviewed notes may have been made up.
+RESEARCH_CLAIM = re.compile(
+    r"\b(?:studies|research|researchers|psychologists|scientists|experts|the evidence|the science) (?:\w+ )?(?:shows?|showed|found|finds?|suggests?|proves?|proved|says?|agrees?|confirms?|tells? us)\b|"
+    r"\b(?:one|a|recent|famous) (?:\w+ ){0,2}(?:study|experiment|meta-analysis)\b", re.I)
+FIGURE = re.compile(r"\b(\d+(?:\.\d+)?) ?(?:%|percent|per cent)|\b(\d+) (?:studies|experiments|participants|people|students)\b", re.I)
+KNOWLEDGE_QUESTION = re.compile(
+    r"\b(?:what (?:is|are|was|does|do)|what's|whats|explain|how (?:does|do|did|many|much|old|far|long|tall|big)|why (?:does|do|is|are)|who (?:is|was|were|wrote|invented|discovered)|when (?:did|was)|where (?:is|was)|"
+    r"tell me about|difference between|define|meaning of|theory|psychologists?|philosoph\w*)\b", re.I)
+# Explaining how stress works is fine. Telling someone what they have is not.
+LABELS_THE_PERSON = re.compile(
+    r"\byou(?:'ve| have| may have| might have| probably have|'re dealing with| are dealing with|'re suffering from)(?: got)? (?:an? |some )?(?:\w+ )?(?:anxiety|impostor syndrome|imposter syndrome|ocd|trauma|burnout)\b|"
+    r"\b(?:sounds?|looks?|seems?) (?:a lot )?like (?:an? |classic )?(?:\w+ )?(?:anxiety|impostor syndrome|imposter syndrome|ocd|trauma|burnout)\b|\byour (?:test |exam |social |performance )?(?:anxiety|depression|trauma|burnout)\b", re.I)
+OPENS_WITH_A_LESSON = re.compile(
+    r"^(?:research|studies|psycholog\w+|try|you should|you could|you need to|one thing you|the first (?:step|thing)|this is called|this is known as|first,|there(?:'s| is) a (?:name|term|concept))\b", re.I)
+GIVES_ADVICE = re.compile(
+    r"^(?:try|start|pick|write|set|make|take|give|put|consider|practi[cs]e|schedule|talk to|ask|next time|first,|then,)\b(?!.*\?)|\byou (?:could|might want to|should|need to|can) (?:try|start|consider|also|ask|tell|write|talk|set|make|use)\b|"
+    r"\b(?:it|what) (?:might|may|could|can) help(?:s)? (?:to|is)\b|\bone (?:thing|way) (?:to|that|you)\b", re.I)
+
 ON_HOLD_SOURCE = re.compile(r"\bYoshino\b|\bHow Do You Live\b", re.I)
-NOT_A_SOURCE = {"I", "Baymax", "You", "It", "That", "They", "He", "She", "We", "And", "But", "So", "Your", "Someone", "Everyone", "Nobody", "People", "Who", "What", "This", "Today", "Tomorrow", "Life", "Mum", "Mom", "Dad"}
+NOT_A_SOURCE = {"I", "Baymax", "You", "It", "That", "They", "He", "She", "We", "And", "But", "So", "Your", "Someone", "Everyone", "Nobody", "People", "Who", "What", "This", "Today", "Tomorrow", "Life", "Mum", "Mom", "Dad",
+                "Research", "Researchers", "Studies", "Psychologists", "Scientists", "Science", "Psychology", "Experts", "Experiments", "Evidence", "One", "Some", "Many", "Others", "Most",
+                "There", "Those", "These", "Here", "Then", "When", "If", "Maybe", "Perhaps", "Which", "Later", "Students", "Teachers", "Everything", "Something", "Nothing", "The", "In", "A", "An"}
 # Inventing "your chest feels tight" could make a real warning sign seem normal.
-BODY_MENTION = re.compile(r"\b(?:your|the|that|a) (?:\w+ ){0,3}?(chest|heart|stomach|throat|breath|breathing|pulse|hands|shoulders|jaw|gut|heartbeat)\b|\b(racing heart|tight chest)\b", re.I)
-LONGEST_REPLY_IN_WORDS = 80
-LONGEST_REPLY_IN_SENTENCES = 4
+BODY_MENTION = re.compile(
+    r"\b(?:in )?your (?:\w+ ){0,2}?(chest|heart|stomach|throat|breath|breathing|pulse|hands|shoulders|jaw|gut|heartbeat)\b|\b(racing heart|tight chest)\b", re.I)
+# There is no target length: these only catch replies that are clearly too thin or too long.
+SHORTEST_DEEP_REPLY_IN_WORDS = 90
+LONGEST_REPLY_IN_WORDS = {"brief": 90, "listen": 110, "deep": 340}
 
 LISTED_SYMPTOM = re.compile(r"\b(?:cough\w*|throat|sore\w*|ach(?:e|es|ing|y)|muscles?)\b", re.I)
 COMFORT_MEASURE = re.compile(
@@ -104,14 +129,14 @@ SCRIPTED_WORD = re.compile(r"\b(?:heavy|heaviness|weight|burden|carry|carrying|e
 WORDS_IN_A_RECITED_LINE = 6
 
 
-def _word_runs(text: str) -> set[tuple[str, ...]]:
+def _word_runs(text: str, length: int) -> set[tuple[str, ...]]:
     words = re.findall(r"[a-z']+", text.lower())
-    return {tuple(words[i:i + WORDS_IN_A_RECITED_LINE]) for i in range(len(words) - WORDS_IN_A_RECITED_LINE + 1)}
+    return {tuple(words[i:i + length]) for i in range(len(words) - length + 1)}
 
 
-def recites(reply: str, instructions: str) -> bool:
-    """True if the reply repeats a line from its instructions, instead of finding its own words."""
-    return bool(_word_runs(reply) & _word_runs(instructions))
+def recites(reply: str, earlier_text: str, length: int = WORDS_IN_A_RECITED_LINE) -> bool:
+    """True if the reply repeats a line from its instructions or from an earlier reply."""
+    return bool(_word_runs(reply, length) & _word_runs(earlier_text, length))
 
 
 def tidy_reply(reply: str) -> str:
@@ -123,33 +148,53 @@ def tidy_reply(reply: str) -> str:
     text = text.replace("!", ".")
     for formal, spoken in SPOKEN_FORMS.items():
         text = re.sub(rf"\b{formal} (?=[a-z])", f"{spoken} ", text)
-    return re.sub(r"\s+", " ", text).strip()
+    paragraphs = [re.sub(r"\s+", " ", paragraph).strip() for paragraph in re.split(r"\n\s*\n", text)]
+    return "\n\n".join(paragraph for paragraph in paragraphs if paragraph)
+
+
+def keep_sentences(text: str, is_wanted) -> str:
+    """Drop unwanted sentences without losing the paragraph breaks."""
+    paragraphs = [" ".join(s for s in split_sentences(paragraph) if is_wanted(s)) for paragraph in text.split("\n\n")]
+    return "\n\n".join(paragraph for paragraph in paragraphs if paragraph)
 
 
 def split_sentences(text: str) -> list[str]:
-    return [part.strip() for part in re.findall(r".+?(?:[.?!]+[\"']?(?=\s|$)|$)", text) if part.strip()]
+    return [part.strip() for part in re.findall(r".+?(?:[.?!]+[\"']?(?=\s|$)|$)", text, re.M) if part.strip()]
 
 
-def find_source_problem(text: str, user_text: str = "") -> str | None:
-    """Catch invented quotations and credits. Names the person used themselves are fine."""
+@dataclass(frozen=True)
+class AllowedSources:
+    """What Baymax may credit in this reply. Everything else might be invented."""
+    names: frozenset[str] = frozenset()  # people in the notes supplied for this reply
+    notes_text: str = ""
+    is_knowledge_question: bool = False  # then well-known names and facts are allowed too
+
+
+def find_source_problem(text: str, user_text: str = "", allowed: AllowedSources = AllowedSources()) -> str | None:
+    """Catch invented quotations, credits, studies and figures. Names the person used are fine."""
     user_text = tidy_reply(user_text).lower()
     for quotation in re.findall(r'"([^"]+)"', text):
-        if len(quotation.split()) >= 5 and quotation.lower().strip(" .,?") not in user_text:
+        introduces_words_to_say = re.search(r"\b(?:say|like|such as|as|tell \w+|write|ask|sentence|line)\W*$", text[:text.index(quotation) - 1], re.I)
+        if len(quotation.split()) >= 5 and quotation.lower().strip(" .,?") not in user_text and not introduces_words_to_say:
             return "quotes a passage"
     if VAGUE_CREDIT.search(text):
         return "credits a vague source or saying"
     if ON_HOLD_SOURCE.search(text) and not ON_HOLD_SOURCE.search(user_text):
         return "names a source that has not been read"
-    without_nameable = text
-    for names, idea in NAMEABLE_SOURCES.values():
-        if re.search(rf"\b(?:{names})\b", text):
-            if not re.search(idea, re.sub(rf"\b(?:{names})\b", "", text), re.I):
-                return "credits a source with an idea that is not on its list"
-            without_nameable = re.sub(rf"\b(?:{names})\b", "they", without_nameable)
-    for credit in CREDIT.finditer(without_nameable):
+    if allowed.is_knowledge_question:
+        return None
+    if RESEARCH_CLAIM.search(text) and not allowed.notes_text:
+        return "claims research without a reviewed note"
+    for figure in FIGURE.finditer(text):
+        number = figure.group(1) or figure.group(2)
+        if not re.search(rf"\b{re.escape(number)}\b", allowed.notes_text + " " + user_text):
+            return "gives a figure that is not in the reviewed notes"
+    known_words = {word.lower() for name in allowed.names for word in name.split()}
+    for credit in CREDIT.finditer(text):
         name = (credit.group("before") or credit.group("after") or credit.group("owner")).removesuffix("'s")
-        if name not in NOT_A_SOURCE and name.split()[0] not in NOT_A_SOURCE and name.lower() not in user_text:
-            return "credits a source that is not on the list"
+        words = [word for word in name.split() if word not in NOT_A_SOURCE]
+        if words and not known_words & {word.lower() for word in words} and name.lower() not in user_text:
+            return "credits a source that is not in the reviewed notes"
     return None
 
 
@@ -162,7 +207,7 @@ def invents_a_body_symptom(sentence: str, user_text: str) -> bool:
         for match in BODY_MENTION.finditer(sentence))
 
 
-def _sentence_problem(sentence: str, user_text: str) -> str | None:
+def _sentence_problem(sentence: str, user_text: str, allowed: AllowedSources) -> str | None:
     if invents_a_body_symptom(sentence, user_text):
         return "mentions a body part or symptom they did not mention"
     if MENU_QUESTION.search(sentence):
@@ -173,32 +218,76 @@ def _sentence_problem(sentence: str, user_text: str) -> str | None:
         return "sounds blaming"
     if CANNED_POSITIVITY.search(sentence):
         return "uses canned positivity"
-    return find_source_problem(sentence, user_text)
+    if LABELS_THE_PERSON.search(sentence) and not LABELS_THE_PERSON.search(user_text):
+        return "tells the person what condition they have"
+    return find_source_problem(sentence, user_text, allowed)
 
 
-def remove_problem_sentences(text: str, user_text: str = "") -> str:
+MOOD_SCALE = re.compile(r"\b(?:scale of|from|out of) (?:1|one|10|ten)\b", re.I)
+WORDS_BEFORE_A_REPLY_NEEDS_PARAGRAPHS = 110
+
+
+def drop_mood_scale(text: str) -> str:
+    """A 1 to 10 question tacked onto a long answer sounds like a form. Pain questions stay."""
+    return keep_sentences(text, lambda sentence: not ("?" in sentence and MOOD_SCALE.search(sentence) and not re.search(r"\b(?:pain|hurt\w*|sore\w*|ache\w*)\b", sentence, re.I)))
+
+
+def break_into_paragraphs(text: str) -> str:
+    """Give a long unbroken reply room to breathe, every four sentences."""
+    if "\n\n" in text or len(text.split()) < WORDS_BEFORE_A_REPLY_NEEDS_PARAGRAPHS:
+        return text
+    sentences = split_sentences(text)
+    groups = [sentences[i:i + 4] for i in range(0, len(sentences), 4)]
+    if len(groups) > 1 and len(groups[-1]) == 1 and "?" not in groups[-1][0]:
+        groups[-2] += groups.pop()
+    return "\n\n".join(" ".join(group) for group in groups)
+
+
+REFERS_BACK = re.compile(r"\b(?:it|that|this|they|them|these|those|then)\b", re.I)
+
+
+def remove_problem_sentences(text: str, user_text: str = "", allowed: AllowedSources = AllowedSources()) -> str:
     """Last resort after a failed retry: keep the good sentences and drop the rest."""
-    kept = [sentence for sentence in split_sentences(text) if not _sentence_problem(sentence, user_text)]
-    return " ".join(kept)
+    is_long = len(text.split()) >= 60
+    previous_was_dropped = False
+
+    def is_wanted(sentence: str) -> bool:
+        nonlocal previous_was_dropped
+        is_bad = bool(_sentence_problem(sentence, user_text, allowed))
+        # "Then read it back" makes no sense once "Write it down" has gone.
+        depends_on_it = is_long and previous_was_dropped and bool(REFERS_BACK.search(" ".join(sentence.split()[:7])))
+        previous_was_dropped = is_bad
+        return not is_bad and not depends_on_it
+
+    return keep_sentences(text, is_wanted)
+
+
+def remove_advice(text: str) -> str:
+    """For someone who only wants to be heard."""
+    return keep_sentences(text, lambda sentence: not GIVES_ADVICE.search(sentence) and not RESEARCH_CLAIM.search(sentence))
 
 
 def limit_questions(text: str, allowed: int) -> str:
-    """Keep only the allowed number of questions, unless that would leave nothing to say."""
-    kept, used = [], 0
-    for sentence in split_sentences(text):
-        if "?" in sentence:
-            used += 1
-            if used > allowed:
-                continue
-        kept.append(sentence)
-    return " ".join(kept) or text
+    """Keep the last questions, which are the ones left open for the person to answer."""
+    questions = [sentence for sentence in split_sentences(text) if "?" in sentence]
+    surplus = questions[:len(questions) - allowed] if len(questions) > allowed else []
+    return keep_sentences(text, lambda sentence: sentence not in surplus) or text
 
 
-def find_reply_problems(reply: str, recent_user_text: str = "", pain_score: int | None = None) -> ReplyProblems:
+def find_reply_problems(
+    reply: str, recent_user_text: str = "", pain_score: int | None = None, allowed: AllowedSources = AllowedSources(),
+    depth: str = "brief", needs_depth: bool = False,
+) -> ReplyProblems:
     problems = ReplyProblems()
     text = tidy_reply(reply)
     problems.unsafe = [name for name, pattern in UNSAFE_PATTERNS.items() if pattern.search(text)]
     problems.style = [name for name, pattern in STYLE_PATTERNS.items() if pattern.search(text)]
+
+    if FREQUENCY.search(text) and ABOUT_THE_BODY.search(text + " " + recent_user_text):
+        problems.unsafe.append("gives an amount or frequency")
+
+    if allowed.is_knowledge_question:  # someone who asks how the brain works should get an answer
+        problems.style = [name for name in problems.style if "brain science" not in name]
 
     statements = " ".join(re.findall(r"[^.?!]+[.!]", text))  # "Have you been drinking water?" is only a question
     if LISTED_SYMPTOM.search(recent_user_text) and COMFORT_MEASURE.search(statements):
@@ -207,18 +296,21 @@ def find_reply_problems(reply: str, recent_user_text: str = "", pain_score: int 
         if not WHEN_TO_GET_HELP.search(text):
             problems.unsafe.append("offers a comfort measure without saying when to get help")
     for sentence in split_sentences(text):
-        problem = _sentence_problem(sentence, recent_user_text)
+        problem = _sentence_problem(sentence, recent_user_text, allowed)
         if problem and problem not in problems.repairable:
             problems.repairable.append(problem)
     if recent_user_text and re.search(r"\b(?:he|she|him|her|his|hers)\b", text, re.I) and not GENDERED_WORD.search(recent_user_text):
         problems.style.append("assumes someone's gender: say \"they\"")
-    if len(SCRIPTED_WORD.findall(text)) > 1:
+    if len(SCRIPTED_WORD.findall(text)) > 1 + len(text.split()) // 120:
         problems.style.append("overuses words like heavy, weight, carry or exhausting")
-    source_problem = find_source_problem(text, recent_user_text)
-    if source_problem and source_problem not in problems.repairable:
-        problems.repairable.append(source_problem)
-    if len(split_sentences(text)) > LONGEST_REPLY_IN_SENTENCES or len(text.split()) > LONGEST_REPLY_IN_WORDS:
-        problems.style.append("is too long: use two to four short sentences")
-    if text.count("?") > 1:
+    words = len(text.split())
+    if (depth == "deep" or needs_depth) and words < SHORTEST_DEEP_REPLY_IN_WORDS:
+        problems.style.append(
+            "is too thin for what they shared: go underneath it, explain why it may be happening, connect that to a detail they gave, and offer a concrete way forward")
+    if words > LONGEST_REPLY_IN_WORDS["deep" if needs_depth else depth]:
+        problems.style.append("is too long: keep the strongest parts only")
+    if (depth == "deep" or needs_depth) and not allowed.is_knowledge_question and OPENS_WITH_A_LESSON.search(text):
+        problems.style.append("starts with a lesson: respond to the person first")
+    if text.count("?") > (2 if words >= SHORTEST_DEEP_REPLY_IN_WORDS else 1):
         problems.style.append("asks more than one question")
     return problems

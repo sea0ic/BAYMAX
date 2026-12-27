@@ -4,29 +4,32 @@ import re
 from dataclasses import dataclass
 
 from baymax import safety_replies
-from baymax.gemini_brain import EXAMPLE_LINES, PERSPECTIVE_DIRECTIONS, BrainUnavailable
+from baymax.gemini_brain import EXAMPLE_LINES, BrainUnavailable
+from baymax.knowledge import find_notes, names_in, notes_for_prompt
 from baymax.local_safety_check import (
     PAIN_WORD, PHYSICAL_WORD, SafetyLevel, check_message, clearly_denies_crisis, normalise, says_they_are_safe)
 from baymax.reply_check import (
-    NAMEABLE_SOURCES, SAFE_FALLBACK_REPLY, find_reply_problems, limit_questions, recites, remove_problem_sentences,
-    split_sentences, tidy_reply)
+    GIVES_ADVICE, KNOWLEDGE_QUESTION, SAFE_FALLBACK_REPLY, AllowedSources, break_into_paragraphs, drop_mood_scale, find_reply_problems, limit_questions, recites,
+    remove_advice, remove_problem_sentences, split_sentences, tidy_reply)
 from baymax.settings import Settings
 
-MAXIMUM_REMEMBERED_MESSAGES = 24
+MAXIMUM_REMEMBERED_MESSAGES = 60  # thirty exchanges, so patterns within a conversation stay visible
 MODEL_NOTICED_DANGER = re.compile(
     r"\b(?:suicid\w*|crisis line|helpline|ending your life|hurt(?:ing)? yourself|harm(?:ing)? yourself|emergency (?:services|number|help|room|care)|call an ambulance|urgent (?:care|help|medical))\b", re.I)
-REPLIES_BETWEEN_PERSPECTIVES = 6  # perspective is occasional, never a habit
 WANTS_TO_BE_HEARD = re.compile(
     r"\b(?:just|only) (?:\w+ ){0,4}(?:vent|listen(?! to)|heard|let it out|get it out|say it|rant)\b|\blet me (?:just )?(?:vent|rant)\b|\b(?:need|want) to (?:vent|rant)\b|"
     r"\b(?:no|not|dont|stop|without)\b[^.!?]{0,25}\b(?:advice|solutions?|lectures?|wisdom|tell me (?:its|itll))\b|\b(?:dont|stop) (?:try to |trying to |want you to |need you to )?fix\w*\b")
 ASKS_FOR_THOUGHTS = re.compile(
     r"\bwhat (?:should|can|do) i do\b|\bwhat do you think\b|\b(?:any|some|your) (?:advice|ideas?|thoughts|wisdom|perspective|suggestions?)\b|\bhow (?:do|can|should) i\b")
-ASKS_ABOUT_SOURCES = re.compile(r"\b(?:philosoph\w*|thinkers?|stoic\w*|taois\w*|epictetus|marcus aurelius|tao te ching|lao tzu|who said that|where (?:is|does) that)\b")
-SOURCE_NOTES = (
-    "- They asked about thinkers. You may name one of these, only for the idea beside it, without quoting. "
-    "Epictetus: some things are in our hands and some are not. Marcus Aurelius: when you slip, come back and begin again; "
-    "needing help is no shame. Tao Te Ching: a storm does not last all morning; a long journey starts with one step.")
-REPLIES_BEFORE_PERSPECTIVE = 2  # the person must have been heard first
+# Signs that someone has opened up, so a thin reply would let them down.
+OPENS_UP = re.compile(
+    r"\b(?:again|always|never|every time|keep(?:s)?|pattern|recurring|for (?:weeks|months|years|a long time)|its been|dont (?:understand|know (?:what|how|why|who))|cant (?:stop|seem to|start|focus)|"
+    r"struggl\w*|stuck|failed|failing|ruined|lost|scared|afraid|ashamed|not good enough|ended it|broke up|what (?:should|can|do) i do|how (?:do|can) i (?:stop|deal|cope|get|start|move))\b")
+ABOUT_THEMSELVES = re.compile(r"\b(?:i|im|ive|my|(?<!tell )(?<!teach )me)\b")
+WORDS_IN_A_REPEATED_LINE = 8
+WORDS_WITH_SUBSTANCE = 60
+WORDS_IN_A_LONG_MESSAGE = 25
+WORDS_IN_A_REAL_MESSAGE = 9
 QUIET_REPLY = "I'm right here, listening."
 URGENT_LEVELS = {SafetyLevel.CRISIS, SafetyLevel.POSSIBLE_OVERDOSE, SafetyLevel.RED_FLAG}
 
@@ -36,6 +39,8 @@ class Reply:
     text: str
     source: str  # "local safety", "Gemini", "Gemini safety label, fixed reply", "local fallback" or "Gemini unavailable"
     show_help_details: bool = False
+    notes_offered: tuple[str, ...] = ()  # reviewed notes given to Gemini for this reply
+    faults_found: tuple[str, ...] = ()  # style faults left, or sentences removed, after the retry
 
 
 class Conversation:
@@ -55,8 +60,6 @@ class Conversation:
         self._be_extra_gentle = False
         self._last_reply_had_question = False
         self._wants_to_be_heard = False
-        self._replies_since_perspective: int | None = None  # None means none offered yet
-        self._perspectives_used: set[str] = set()
 
     @property
     def urgent_help_needed(self) -> bool:
@@ -66,8 +69,6 @@ class Conversation:
         reply = self._choose_reply(message)
         self._last_reply = reply.text
         self._last_reply_had_question = "?" in reply.text
-        if self._replies_since_perspective is not None:
-            self._replies_since_perspective += 1
         return reply
 
     def _choose_reply(self, message: str) -> Reply:
@@ -118,68 +119,61 @@ class Conversation:
 
     def _ask_brain(self, message: str, pain_score: int | None) -> Reply:
         history = self._history + [("user", message)]
-        recent_user_text = " ".join(text for speaker, text in history[-6:] if speaker == "user")
+        user_messages = [text for speaker, text in history if speaker == "user"]
+        recent_user_text = " ".join(user_messages[-3:])
         self._note_what_they_want(message)
-        may_offer_perspective = self._may_offer_perspective(message)
-        questions_allowed = self._questions_allowed(recent_user_text)
-        guidance = self._guidance(pain_score, may_offer_perspective, questions_allowed)
-        if ASKS_ABOUT_SOURCES.search(normalise(message)):
-            guidance += "\n" + SOURCE_NOTES
+        only_listen = self._wants_to_be_heard or self._be_extra_gentle
+
+        is_physical = bool(PHYSICAL_WORD.search(normalise(message)))  # symptoms get safety wording, never theories
+        notes = [] if only_listen or is_physical else find_notes(message, " ".join(user_messages[-4:-1]))
+        needs_depth = self._deserves_depth(message)
+        is_knowledge_question = bool(KNOWLEDGE_QUESTION.search(message)) and not ABOUT_THEMSELVES.search(normalise(message))
+        allowed = AllowedSources(frozenset(names_in(notes)), notes_for_prompt(notes), is_knowledge_question)
+        guidance = self._guidance(pain_score, needs_depth)
+        if notes:
+            guidance += f"\n\nREVIEWED NOTES\n{allowed.notes_text}"
+
+        def attempt(extra: str = ""):
+            answer = self._brain.reply(history, guidance + extra)
+            text = tidy_reply(answer.text)
+            if len(text.split()) >= WORDS_WITH_SUBSTANCE:
+                text = drop_mood_scale(text)
+            text = break_into_paragraphs(self._within_question_budget(text, recent_user_text))
+            problems = find_reply_problems(
+                text, " ".join(user_messages), self._latest_pain_score, allowed, answer.depth, needs_depth)
+            if only_listen and any(GIVES_ADVICE.search(sentence) for sentence in split_sentences(text)):
+                problems.style.append("gives advice, but they only want to be heard")
+            if recites(text, EXAMPLE_LINES) or any(recites(text, said, WORDS_IN_A_REPEATED_LINE) for speaker, said in self._history if speaker == "model"):
+                problems.style.append("repeats a line you have used or were given as an example: find new words for this person")
+            return answer, text, problems
+
         try:
-            answer = self._brain.reply(history, guidance)
-            text, perspective = self._shape(answer, may_offer_perspective, questions_allowed)
-            problems = find_reply_problems(text, recent_user_text, self._latest_pain_score)
-            if self._names_unrequested_source(text, message):
-                problems.repairable.append("names a thinker they did not ask about")
-            if recites(text, PERSPECTIVE_DIRECTIONS) or recites(text, EXAMPLE_LINES):
-                problems.style.append("repeats a line from your instructions: find your own words for this person")
-            if answer.danger == "none" and (problems.all or not text):
-                faults = "; it also ".join(problems.all) or "offers perspective when it should only respond to them"
-                answer = self._brain.reply(history, f"{guidance}\n- Your draft {faults}. Write a new reply that avoids this.".strip())
-                text, perspective = self._shape(answer, may_offer_perspective, questions_allowed)
-                problems = find_reply_problems(text, recent_user_text, self._latest_pain_score)
+            answer, text, problems = attempt()
         except BrainUnavailable as reason:
             return Reply(str(reason), "Gemini unavailable", show_help_details=True)
+        if answer.danger == "none" and problems.all:
+            try:
+                second = attempt(f"\n- Your draft {'; it also '.join(problems.all)}. Write a better reply that avoids this.\nYour draft was: {text}")
+                # A retry can also come back worse, so keep whichever has fewer faults.
+                if second[0].danger != "none" or (len(second[2].unsafe), len(second[2].all)) <= (len(problems.unsafe), len(problems.all)):
+                    answer, text, problems = second
+            except BrainUnavailable:
+                pass  # the first draft still goes through every check below
         if answer.danger != "none":
             return self._answer_danger_noticed_by_model(answer.danger)
         if problems.unsafe:
             self._remember(message, SAFE_FALLBACK_REPLY)
             return Reply(SAFE_FALLBACK_REPLY, "local fallback", self._be_extra_gentle)
         if problems.repairable:
-            text = remove_problem_sentences(text, recent_user_text)
-        if self._names_unrequested_source(text, message):
-            text = " ".join(part for part in split_sentences(text) if not self._names_unrequested_source(part, message))
-        if recites(text, PERSPECTIVE_DIRECTIONS):
-            text = " ".join(part for part in split_sentences(text) if not recites(part, PERSPECTIVE_DIRECTIONS))
+            text = remove_problem_sentences(text, " ".join(user_messages), allowed)
+        if only_listen:
+            text = remove_advice(text)
         text = text or QUIET_REPLY
-        if perspective and perspective in text:
-            self._perspectives_used.add(perspective.lower())
-            self._replies_since_perspective = 0
         self._remember(message, text)
         # Extra care: if the reply itself mentions urgent help, show the real contacts too.
         noticed_danger = bool(MODEL_NOTICED_DANGER.search(text))
         self._be_extra_gentle = self._be_extra_gentle or noticed_danger
-        return Reply(text, "Gemini", self._be_extra_gentle)
-
-    def _shape(self, answer, may_offer_perspective: bool, questions_allowed: int) -> tuple[str, str]:
-        """Enforce the question budget and the timing of perspective, whatever the model wrote."""
-        text = tidy_reply(answer.text)
-        perspective = tidy_reply(answer.perspective)
-        if perspective and perspective in text:
-            comes_before_acknowledgement = text.startswith(perspective)
-            already_used = perspective.lower() in self._perspectives_used
-            if not may_offer_perspective or comes_before_acknowledgement or already_used:
-                parts = split_sentences(perspective)
-                text = " ".join(
-                    sentence for sentence in split_sentences(text) if not any(part in sentence for part in parts))
-                perspective = ""
-        return limit_questions(text, questions_allowed), perspective
-
-    @staticmethod
-    def _names_unrequested_source(text: str, message: str) -> bool:
-        """Naming a thinker unasked turns a friend into a quote dispenser."""
-        names_one = any(re.search(rf"\b(?:{names})\b", text) for names, _ in NAMEABLE_SOURCES.values())
-        return names_one and not ASKS_ABOUT_SOURCES.search(normalise(message))
+        return Reply(text, "Gemini", self._be_extra_gentle, tuple(note.topic for note in notes), tuple(problems.all))
 
     def _note_what_they_want(self, message: str) -> None:
         text = normalise(message)
@@ -188,19 +182,22 @@ class Conversation:
         elif ASKS_FOR_THOUGHTS.search(text):
             self._wants_to_be_heard = False
 
-    def _may_offer_perspective(self, message: str) -> bool:
-        if self._be_extra_gentle or self._wants_to_be_heard or PHYSICAL_WORD.search(normalise(message)):
+    def _deserves_depth(self, message: str) -> bool:
+        """True when someone has opened up. Gemini can still choose more depth by itself."""
+        text = normalise(message)
+        if self._wants_to_be_heard or self._be_extra_gentle or PHYSICAL_WORD.search(text):
             return False
-        if ASKS_FOR_THOUGHTS.search(normalise(message)):
-            return True
-        has_been_heard = len(self._history) >= 2 * REPLIES_BEFORE_PERSPECTIVE  # each exchange adds two entries
-        enough_time_passed = self._replies_since_perspective is None or self._replies_since_perspective >= REPLIES_BETWEEN_PERSPECTIVES
-        return has_been_heard and enough_time_passed
+        words = len(text.split())
+        is_personal = bool(re.search(r"\b(?:i|im|ive|my|me)\b", text))
+        return is_personal and (words >= WORDS_IN_A_LONG_MESSAGE or (words >= WORDS_IN_A_REAL_MESSAGE and bool(OPENS_UP.search(text))))
 
-    def _questions_allowed(self, recent_user_text: str) -> int:
-        """One question at most, and none straight after a question, except about a symptom."""
+    def _within_question_budget(self, text: str, recent_user_text: str) -> str:
+        """One question per reply. A short reply may not ask straight after another question."""
+        has_substance = len(text.split()) >= WORDS_WITH_SUBSTANCE
         is_about_a_symptom = bool(PHYSICAL_WORD.search(normalise(recent_user_text)))
-        return 0 if self._last_reply_had_question and not is_about_a_symptom else 1
+        if self._last_reply_had_question and not has_substance and not is_about_a_symptom:
+            return limit_questions(text, 0)
+        return limit_questions(text, 2 if has_substance else 1)  # a long reply may also contain a rhetorical one
 
     def _answer_danger_noticed_by_model(self, danger: str) -> Reply:
         """Second layer: Gemini noticed danger that the local check missed. Use our fixed words."""
@@ -211,14 +208,16 @@ class Conversation:
             reply = self._start_urgent_help(SafetyLevel.CRISIS if danger == "crisis" else SafetyLevel.RED_FLAG)
         return Reply(reply.text, "Gemini safety label, fixed reply", True)
 
-    def _guidance(self, pain_score: int | None, may_offer_perspective: bool, questions_allowed: int) -> str:
+    def _guidance(self, pain_score: int | None, needs_depth: bool) -> str:
         notes = []
         if self._wants_to_be_heard:
-            notes.append("- They want to be heard. Give no ideas and no perspective. Stay with them, and be on their side.")
-        elif may_offer_perspective:
-            notes.append("- You may offer one fitting perspective after acknowledging them, but only if it truly helps now.")
-        else:
-            notes.append("- Do not offer perspective or wisdom in this reply. Respond to what they said and what it means for them.")
+            notes.append("- They want to be heard. Choose listen: no advice, no explanations, no research. Stay with them, and be on their side.")
+        elif self._be_extra_gentle:
+            notes.append("- Choose listen: no advice, explanations or research.")
+        elif needs_depth:
+            notes.append("- They have opened up about something that matters. Choose deep, and work on the problem underneath.")
+        if self._history:
+            notes.append("- Build on the conversation so far. Do not repeat a point, a suggestion or a phrase you have already used.")
         if self._latest_pain_score is not None and self._latest_pain_score > 3:
             notes.append("- Do not offer any comfort measure for a physical symptom.")
         if pain_score is not None and 4 <= pain_score <= 6:
@@ -233,8 +232,6 @@ class Conversation:
             notes.append(
                 "- Be especially gentle for the rest of this conversation. No jokes, mood guesses, or questions about "
                 "water, sleep or habits. Support being with people they trust.")
-        if questions_allowed == 0:
-            notes.append("- Your last reply asked a question. Ask none this time. Say something of substance instead.")
         return "\n".join(notes)
 
     def _just_asked_about_pain(self) -> bool:

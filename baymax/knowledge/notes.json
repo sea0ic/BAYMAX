@@ -1,0 +1,620 @@
+[
+  {
+    "id": "retrieval-practice",
+    "topic": "Practising recall beats rereading",
+    "cues": [
+      "exam",
+      "exams",
+      "test tomorrow",
+      "study",
+      "studying",
+      "revise",
+      "revision",
+      "reread",
+      "rereading",
+      "highlight",
+      "my notes",
+      "forget everything",
+      "blank",
+      "remember",
+      "memory",
+      "learn"
+    ],
+    "says": "In experiments by Roediger and Karpicke, rereading helped a little when people were tested minutes later, but people who had practised pulling the material out of memory remembered far more days later. A large review by Dunlosky and colleagues rated practice testing among the most useful study methods, and rated rereading and highlighting low.",
+    "use": "Close the book and write or say everything you can recall, then check the gaps. Do past questions without notes, under a timer.",
+    "evidence": "strong",
+    "people": [
+      "Roediger",
+      "Karpicke",
+      "Dunlosky"
+    ],
+    "source": "Roediger & Karpicke 2006, Psychological Science; Dunlosky et al. 2013, Psychological Science in the Public Interest",
+    "url": "https://pubmed.ncbi.nlm.nih.gov/16507066/",
+    "limits": "Rereading isn't useless; it is weak on its own.",
+    "book": "Make It Stick, by Peter Brown, Henry Roediger and Mark McDaniel"
+  },
+  {
+    "id": "familiar-is-not-recall",
+    "topic": "Why material can feel known and still not come out",
+    "cues": [
+      "familiar",
+      "blank",
+      "prepared so much",
+      "prepared a lot",
+      "knew it",
+      "know it at home",
+      "feels like i know",
+      "reread",
+      "highlight",
+      "recognise",
+      "recognize",
+      "couldnt write",
+      "wasnt able to write"
+    ],
+    "says": "Recognising something on the page and producing it with nothing in front of you are different skills. In Roediger and Karpicke's work, rereading raised students' confidence more than their later memory. In a second study, students' predictions of how much they would remember had no relationship to how they actually did.",
+    "use": "Test yourself on a blank page before deciding a topic is learned. Judge by what comes out, not by how familiar it feels.",
+    "evidence": "strong",
+    "people": [
+      "Roediger",
+      "Karpicke"
+    ],
+    "source": "Karpicke & Roediger 2008, Science; Roediger & Karpicke 2006, Psychological Science",
+    "url": "https://pubmed.ncbi.nlm.nih.gov/18276894/",
+    "limits": "The 2008 study used foreign vocabulary.",
+    "book": ""
+  },
+  {
+    "id": "spacing",
+    "topic": "Spreading study out, and how forgetting works",
+    "cues": [
+      "cram",
+      "cramming",
+      "exam",
+      "exams",
+      "forget",
+      "forgetting",
+      "forgot everything",
+      "revision",
+      "revise",
+      "study plan",
+      "study schedule",
+      "remember",
+      "ebbinghaus"
+    ],
+    "says": "Hermann Ebbinghaus measured his own forgetting in the 1880s: it was steep at first and then slowed down. A 2015 study by Murre and Dros found a similar curve. A review by Cepeda and colleagues of hundreds of experiments found that spacing study sessions out helps, and that the longer you need to remember something, the wider the gaps should be.",
+    "use": "Revisit a topic after a day, then after several days, instead of in one long block. Start each session by recalling the last one.",
+    "evidence": "strong",
+    "people": [
+      "Ebbinghaus",
+      "Murre",
+      "Dros",
+      "Cepeda"
+    ],
+    "source": "Cepeda et al. 2006, Psychological Bulletin; Murre & Dros 2015, PLOS ONE",
+    "url": "https://pubmed.ncbi.nlm.nih.gov/16719566/",
+    "limits": "Both forgetting-curve studies tested one person. Exact gaps vary, so do not give a precise schedule as fact.",
+    "book": ""
+  },
+  {
+    "id": "stress-and-recall",
+    "topic": "Stress can block memories that are there",
+    "cues": [
+      "blank",
+      "panic",
+      "panicked",
+      "froze",
+      "freeze",
+      "nervous",
+      "exam",
+      "exams",
+      "under pressure",
+      "presentation",
+      "interview",
+      "stress"
+    ],
+    "says": "A 2017 meta-analysis found that stress just before or during remembering tends to impair recall. So a blank mind doesn't prove the knowledge was missing. In a 2016 experiment by Smith, Floerke and Thomas, people who learned by practising recall kept their memory under stress, while people who had restudied did not.",
+    "use": "Practise recalling under mild pressure: timed, on paper, somewhere unfamiliar. In the exam, start with any question you can do, and jot down whatever fragments come.",
+    "evidence": "mostly good",
+    "people": [
+      "Smith",
+      "Floerke",
+      "Thomas"
+    ],
+    "source": "Meta-analysis in Psychological Bulletin 2017; Smith, Floerke & Thomas 2016, Science",
+    "url": "https://pubmed.ncbi.nlm.nih.gov/28368148/",
+    "limits": "The protective effect comes from one experiment.",
+    "book": ""
+  },
+  {
+    "id": "exam-worry",
+    "topic": "Worry takes up room during an exam",
+    "cues": [
+      "exam",
+      "exams",
+      "test anxiety",
+      "exam nerves",
+      "blank",
+      "panicked",
+      "performance",
+      "high stakes"
+    ],
+    "says": "Ramirez and Beilock found that students who wrote about their worries just before an important exam scored better, especially the ones who were usually anxious about tests. A 30-year meta-analysis found test anxiety goes with somewhat lower results, a small to moderate link.",
+    "use": "Spend about ten minutes before the exam writing down exactly what you're afraid of.",
+    "evidence": "promising",
+    "people": [
+      "Ramirez",
+      "Beilock"
+    ],
+    "source": "Ramirez & Beilock 2011, Science; test anxiety meta-analysis 2018, Journal of Affective Disorders",
+    "url": "https://pubmed.ncbi.nlm.nih.gov/21233387/",
+    "limits": "Results come from a small set of experiments. Never tell the person they have test anxiety.",
+    "book": "Choke, by Sian Beilock"
+  },
+  {
+    "id": "breakup-identity",
+    "topic": "A breakup can blur your sense of who you are",
+    "cues": [
+      "breakup",
+      "break up",
+      "broke up",
+      "ended it",
+      "ended things",
+      "my ex",
+      "left me",
+      "dumped",
+      "who i am without",
+      "without her",
+      "without him",
+      "heartbroken",
+      "heartbreak",
+      "divorce"
+    ],
+    "says": "Couples come to share friends, routines and even parts of how they see themselves. Slotter, Gardner and Finkel found that after a breakup people felt less clear about who they were, and that this loss of clarity was itself linked to how distressed they felt.",
+    "use": "Pick up one thing that was yours before the relationship, or try one small new thing, and notice what is still you.",
+    "evidence": "good",
+    "people": [
+      "Slotter",
+      "Gardner",
+      "Finkel"
+    ],
+    "source": "Slotter, Gardner & Finkel 2010, Personality and Social Psychology Bulletin",
+    "url": "https://pubmed.ncbi.nlm.nih.gov/20008964/",
+    "limits": "The practical step is a reasonable application, not something the study tested.",
+    "book": ""
+  },
+  {
+    "id": "checking-an-ex",
+    "topic": "Checking an ex online",
+    "cues": [
+      "her profile",
+      "his profile",
+      "their profile",
+      "checking her",
+      "checking his",
+      "checking their",
+      "stalk",
+      "instagram",
+      "last seen",
+      "social media",
+      "her photos",
+      "his photos"
+    ],
+    "says": "In a survey of 464 people, checking an ex's Facebook went along with more distress and longing and less personal growth.",
+    "use": "Make checking harder instead of relying on willpower: mute, log out, or give the urge ten minutes before deciding.",
+    "evidence": "a link, not proof of cause",
+    "people": [
+      "Marshall"
+    ],
+    "source": "Marshall 2012, Cyberpsychology, Behavior, and Social Networking",
+    "url": "https://pubmed.ncbi.nlm.nih.gov/22946958/",
+    "limits": "It was a survey, so hurting more may lead to checking more. The practical step is general advice.",
+    "book": ""
+  },
+  {
+    "id": "breakup-coping",
+    "topic": "What helps love feelings ease",
+    "cues": [
+      "breakup",
+      "broke up",
+      "ended it",
+      "get over her",
+      "get over him",
+      "get over them",
+      "still love",
+      "miss her",
+      "miss him",
+      "my ex",
+      "heartbroken",
+      "heartbreak"
+    ],
+    "says": "In an experiment with people after a breakup, thinking about an ex's negative sides lowered love feelings but felt unpleasant. Distraction didn't change the love, but lifted mood.",
+    "use": "Use absorbing activities for relief, and don't read it as failure if the love is still there.",
+    "evidence": "one small experiment",
+    "people": [
+      "Langeslag"
+    ],
+    "source": "Langeslag & Sanchez 2018, Journal of Experimental Psychology: General",
+    "url": "https://pubmed.ncbi.nlm.nih.gov/28857575/",
+    "limits": "Do not promise a timeline for getting over someone.",
+    "book": ""
+  },
+  {
+    "id": "rumination",
+    "topic": "Going over it again and again",
+    "cues": [
+      "going over",
+      "over and over",
+      "replaying",
+      "replay",
+      "overthinking",
+      "overthink",
+      "cant stop thinking",
+      "keep thinking",
+      "where it went wrong",
+      "what i did wrong",
+      "why me"
+    ],
+    "says": "Susan Nolen-Hoeksema and colleagues studied rumination: circling around a problem and its causes without moving towards an answer. It feels like working something out, but it tends to deepen low mood and get in the way of solving the problem. More useful reflection asks a question that can actually be answered.",
+    "use": "Turn 'why did this happen to me' into one question with an answer, write the answer down, and then do something absorbing.",
+    "evidence": "good",
+    "people": [
+      "Nolen-Hoeksema"
+    ],
+    "source": "Nolen-Hoeksema, Wisco & Lyubomirsky 2008, Perspectives on Psychological Science",
+    "url": "https://pubmed.ncbi.nlm.nih.gov/26158958/",
+    "limits": "Never tell the person that they are causing their own pain.",
+    "book": ""
+  },
+  {
+    "id": "procrastination-mood",
+    "topic": "Procrastination as avoiding a feeling",
+    "cues": [
+      "procrastinate",
+      "procrastinating",
+      "procrastination",
+      "putting off",
+      "put off",
+      "keep avoiding",
+      "avoid it",
+      "avoiding",
+      "cant start",
+      "cant get started",
+      "so i close it",
+      "behind i am",
+      "lazy"
+    ],
+    "says": "One well-supported view, developed by researchers including Fuschia Sirois, is that procrastination is less about laziness or poor planning than about escaping the bad feeling a task brings up. Putting it off gives quick relief, which makes it easier to do again. Stress makes it more likely.",
+    "use": "Make the first contact with the task tiny and low in threat: open it, write one rough sentence, and stop there if you like. Work on the feeling as well as the schedule.",
+    "evidence": "good theory with supporting studies",
+    "people": [
+      "Sirois",
+      "Pychyl"
+    ],
+    "source": "Sirois 2023, Int. J. of Environmental Research and Public Health; Zhang et al. 2019, WIREs Cognitive Science",
+    "url": "https://pubmed.ncbi.nlm.nih.gov/36981941/",
+    "limits": "",
+    "book": "Solving the Procrastination Puzzle, by Timothy Pychyl"
+  },
+  {
+    "id": "procrastination-task",
+    "topic": "What makes a task easy to put off",
+    "cues": [
+      "procrastinate",
+      "procrastinating",
+      "procrastination",
+      "putting off",
+      "deadline",
+      "thesis",
+      "motivation",
+      "cant start",
+      "consistency",
+      "consistent"
+    ],
+    "says": "Piers Steel's analysis of 691 findings showed that procrastination goes with tasks that are unpleasant, rewards that are far away, doubting you can do it, and being easily pulled away.",
+    "use": "Bring the reward closer and make success likelier: a small piece, a clear finish line, and someone who will see it this week.",
+    "evidence": "strong for the links",
+    "people": [
+      "Steel"
+    ],
+    "source": "Steel 2007, Psychological Bulletin",
+    "url": "https://pubmed.ncbi.nlm.nih.gov/17201571/",
+    "limits": "The practical step follows from the findings but was not tested in that analysis.",
+    "book": ""
+  },
+  {
+    "id": "if-then-plans",
+    "topic": "Plans that say when and where",
+    "cues": [
+      "make a plan",
+      "my plan",
+      "plan every",
+      "dropped it",
+      "give up by",
+      "stick to",
+      "consistency",
+      "consistent",
+      "discipline",
+      "resolution",
+      "routine",
+      "follow through",
+      "goals"
+    ],
+    "says": "Peter Gollwitzer and Paschal Sheeran study if-then plans: deciding in advance 'if it's this moment, then I'll do this small thing'. Their review describes benefits for following through on goals, though how much depends on the person, the goal and the plan.",
+    "use": "Replace a weekly list with one sentence, such as: when I put my cup down after breakfast, I open the file and write one line. Add one for the bad day too.",
+    "evidence": "good",
+    "people": [
+      "Gollwitzer",
+      "Sheeran"
+    ],
+    "source": "Gollwitzer & Sheeran 2025, Annual Review of Psychology",
+    "url": "https://pubmed.ncbi.nlm.nih.gov/39823206/",
+    "limits": "",
+    "book": ""
+  },
+  {
+    "id": "habits",
+    "topic": "How long habits take",
+    "cues": [
+      "habit",
+      "habits",
+      "routine",
+      "consistency",
+      "consistent",
+      "21 days",
+      "every day",
+      "discipline",
+      "fall off"
+    ],
+    "says": "A 2024 review of health habits found typical times of about two months, with a huge range, from a few days to most of a year. Morning habits and ones people chose themselves tended to be stronger.",
+    "use": "Expect months, not weeks. Tie it to something you already do in the morning.",
+    "evidence": "moderate",
+    "people": [],
+    "source": "Systematic review 2024, Healthcare (Basel)",
+    "url": "https://pubmed.ncbi.nlm.nih.gov/39685110/",
+    "limits": "Few studies, all about health habits. The popular 21-day claim does not match these results.",
+    "book": ""
+  },
+  {
+    "id": "self-compassion",
+    "topic": "Kindness after failure and motivation",
+    "cues": [
+      "hate myself",
+      "not good enough",
+      "good enough",
+      "failure",
+      "failed",
+      "so stupid",
+      "ashamed",
+      "annoyed with myself",
+      "hard on myself",
+      "worthless",
+      "useless",
+      "beat myself up",
+      "angry with myself",
+      "disappointed in myself",
+      "stuck in the same"
+    ],
+    "says": "Many people fear that going easy on themselves will make them lazy. In experiments by Juliana Breines and Serena Chen, people guided to treat a failure or weakness with understanding were more motivated to improve, and studied longer after failing a test.",
+    "use": "Write what you'd say to a friend in exactly this position, including the honest part, then read it as if it were to you.",
+    "evidence": "good, from lab experiments",
+    "people": [
+      "Breines",
+      "Chen"
+    ],
+    "source": "Breines & Chen 2012, Personality and Social Psychology Bulletin",
+    "url": "https://pubmed.ncbi.nlm.nih.gov/22645164/",
+    "limits": "The letter is a common exercise, not the exact task from the study.",
+    "book": ""
+  },
+  {
+    "id": "impostor",
+    "topic": "Doubting yourself while others seem sure",
+    "cues": [
+      "impostor",
+      "imposter",
+      "fraud",
+      "dont deserve",
+      "everyone else",
+      "not good enough",
+      "good enough",
+      "doing so well",
+      "found out",
+      "behind everyone"
+    ],
+    "says": "Feeling like the one who doesn't measure up is very common. A review of 62 studies found rates of impostor feelings from 9 to 82 percent, depending on how it was measured.",
+    "use": "Compare evidence, not impressions: list what you've actually done, and remember you're seeing other people's results and your own doubts.",
+    "evidence": "common, but measured inconsistently",
+    "people": [
+      "Bravata"
+    ],
+    "source": "Bravata et al. 2020, Journal of General Internal Medicine",
+    "url": "https://pubmed.ncbi.nlm.nih.gov/31848865/",
+    "limits": "It is a feeling people report, not a diagnosis. Do not tell the person they have it. The practical step is general advice.",
+    "book": ""
+  },
+  {
+    "id": "loneliness",
+    "topic": "What helps with loneliness",
+    "cues": [
+      "lonely",
+      "loneliness",
+      "no friends",
+      "nobody to talk",
+      "no one to talk",
+      "alone all",
+      "havent talked to anyone",
+      "isolated"
+    ],
+    "says": "A meta-analysis by Masi, Cacioppo and colleagues found that the most successful approaches in the best-designed studies worked on the thoughts loneliness brings, such as expecting to be rejected, more than on simply adding social contact.",
+    "use": "Notice the prediction, such as 'they won't want to hear from me', and test it with one small message.",
+    "evidence": "moderate",
+    "people": [
+      "Masi",
+      "Cacioppo"
+    ],
+    "source": "Masi et al. 2011, Personality and Social Psychology Review",
+    "url": "https://pubmed.ncbi.nlm.nih.gov/20716644/",
+    "limits": "",
+    "book": "Loneliness, by John Cacioppo and William Patrick"
+  },
+  {
+    "id": "worry-time",
+    "topic": "Giving worry a time and a place",
+    "cues": [
+      "worry",
+      "worrying",
+      "worried about tomorrow",
+      "cant switch off",
+      "racing mind",
+      "mind wont",
+      "anxious about",
+      "what if"
+    ],
+    "says": "In a small trial by McGowan and Behar, people who kept their worrying to one 30-minute slot in a fixed place each day had less worry and slept better after two weeks than a comparison group.",
+    "use": "Pick a daily worry slot, not near bedtime. When a worry shows up, jot it down and tell it to wait.",
+    "evidence": "early, one trial of 53 people",
+    "people": [
+      "McGowan",
+      "Behar"
+    ],
+    "source": "McGowan & Behar 2013, Behavior Modification",
+    "url": "https://pubmed.ncbi.nlm.nih.gov/22977265/",
+    "limits": "",
+    "book": ""
+  },
+  {
+    "id": "mindset",
+    "topic": "Believing you can improve",
+    "cues": [
+      "growth mindset",
+      "mindset",
+      "not smart enough",
+      "not clever",
+      "im just bad at",
+      "never be good at",
+      "born with",
+      "talent"
+    ],
+    "says": "Carol Dweck's idea is that seeing ability as something that can grow helps people persist. It is popular, but a large meta-analysis by Sisk and colleagues found the overall effects on school results were weak, with some sign of more benefit for students who were struggling.",
+    "use": "Use it as a gentle nudge, and put the effort into better methods as well as better beliefs.",
+    "evidence": "mixed",
+    "people": [
+      "Dweck",
+      "Sisk"
+    ],
+    "source": "Sisk et al. 2018, Psychological Science",
+    "url": "https://pubmed.ncbi.nlm.nih.gov/29505339/",
+    "limits": "",
+    "book": "Mindset, by Carol Dweck"
+  },
+  {
+    "id": "self-distancing",
+    "topic": "Stepping back to see a situation",
+    "cues": [
+      "argument",
+      "fight with",
+      "so angry",
+      "cant stop thinking",
+      "replaying",
+      "they said",
+      "humiliated",
+      "embarrassed",
+      "fell out"
+    ],
+    "says": "Studies by Ethan Kross and others suggest that looking at an upsetting event as an observer would, instead of reliving it, helps people react less strongly and make more sense of it.",
+    "use": "Describe what happened as if it had happened to a friend: what would you notice about both sides?",
+    "evidence": "good",
+    "people": [
+      "Kross",
+      "White",
+      "Duckworth"
+    ],
+    "source": "White, Kross & Duckworth 2015, Child Development",
+    "url": "https://pubmed.ncbi.nlm.nih.gov/25876213/",
+    "limits": "The study read was about young people aged 11 to 20. It mentions earlier experiments with adults.",
+    "book": ""
+  },
+  {
+    "id": "epictetus-control",
+    "topic": "What is in your hands",
+    "cues": [
+      "philosophy",
+      "philosopher",
+      "stoic",
+      "stoicism",
+      "epictetus",
+      "out of my control",
+      "cant control",
+      "waiting for my results",
+      "waiting for results",
+      "what others think",
+      "what people think"
+    ],
+    "says": "Epictetus, a Stoic teacher who had been enslaved, begins his handbook by sorting life into what is in our power, such as our aims and choices, and what isn't, such as reputation or results.",
+    "use": "Sort the worry into two columns, and spend today's effort on the first.",
+    "evidence": "a philosophical view, not evidence",
+    "people": [
+      "Epictetus"
+    ],
+    "source": "Epictetus, Enchiridion, section 1",
+    "url": "https://www.gutenberg.org/ebooks/45109",
+    "limits": "Never use it to suggest that pain is just the person's own opinion.",
+    "book": ""
+  },
+  {
+    "id": "marcus-return",
+    "topic": "Coming back after a slip",
+    "cues": [
+      "philosophy",
+      "philosopher",
+      "stoic",
+      "stoicism",
+      "marcus aurelius",
+      "meditations",
+      "relapsed into",
+      "start over",
+      "start again",
+      "fell off",
+      "ask for help",
+      "asking for help"
+    ],
+    "says": "Marcus Aurelius, a Roman emperor writing notes to himself, kept coming back to the idea that slipping isn't the problem; you simply return. He also wrote that needing help is no more shameful than a soldier needing a hand up a wall.",
+    "use": "Plan the return, not the perfect streak.",
+    "evidence": "a philosophical view, not evidence",
+    "people": [
+      "Marcus Aurelius",
+      "Aurelius"
+    ],
+    "source": "Marcus Aurelius, Meditations, 5.9, 6.9 and 7.5",
+    "url": "https://www.gutenberg.org/ebooks/2680",
+    "limits": "",
+    "book": ""
+  },
+  {
+    "id": "tao-small-steps",
+    "topic": "Small beginnings and letting things settle",
+    "cues": [
+      "philosophy",
+      "philosopher",
+      "taoism",
+      "taoist",
+      "tao te ching",
+      "laozi",
+      "lao tzu",
+      "overwhelmed by how much",
+      "too big"
+    ],
+    "says": "The Tao Te Ching, traditionally credited to Laozi, says great things grow from tiny beginnings, and that muddy water clears if you let it settle.",
+    "use": "Choose the smallest real beginning, or wait before deciding while everything is stirred up.",
+    "evidence": "a philosophical view, not evidence",
+    "people": [
+      "Laozi",
+      "Lao Tzu",
+      "Tao Te Ching"
+    ],
+    "source": "Tao Te Ching, chapters 15 and 64",
+    "url": "https://www.gutenberg.org/ebooks/216",
+    "limits": "Never use it to promise that pain will pass soon.",
+    "book": ""
+  }
+]

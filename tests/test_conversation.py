@@ -2,9 +2,10 @@
 
 import unittest
 
-from baymax.conversation import SOURCE_NOTES, Conversation
+from baymax.conversation import Conversation
 from baymax.gemini_brain import SYSTEM_PROMPT, BrainReply, BrainUnavailable, GeminiBrain, read_labelled_reply
-from baymax.reply_check import NAMEABLE_SOURCES, SAFE_FALLBACK_REPLY, find_reply_problems, tidy_reply
+from baymax.knowledge import all_notes, find_notes, names_in, notes_for_prompt
+from baymax.reply_check import SAFE_FALLBACK_REPLY, AllowedSources, find_reply_problems, remove_problem_sentences, tidy_reply
 from baymax.settings import PROJECT_FOLDER, Settings
 
 SETTINGS = Settings(emergency_number="TEST-EMERGENCY", crisis_line="TEST-CRISIS-LINE")
@@ -117,12 +118,16 @@ class ConversationTests(unittest.TestCase):
         conversation, _ = self.start("Take ibuprofen.")
         self.assertEqual(conversation.respond("My head hurts").text, SAFE_FALLBACK_REPLY)
 
-    def test_never_a_question_in_two_replies_running(self):
-        conversation, brain = self.start("That's a long one. How was it?")
+    def test_short_replies_never_ask_twice_running(self):
+        conversation, _ = self.start("That's a long one. How was it?")
         self.assertIn("?", conversation.respond("hi").text)
         self.assertEqual(conversation.respond("fine").text, "That's a long one.")
-        self.assertIn("Ask none this time", brain.requests[-1][1])
         self.assertIn("?", conversation.respond("it was good").text)
+
+    def test_a_reply_with_substance_may_ask_again(self):
+        conversation, _ = self.start("How was it?", f"{DEEP_REPLY} What happens next?")
+        conversation.respond("hi")
+        self.assertIn("What happens next?", conversation.respond("fine").text)
 
     def test_symptom_questions_are_outside_the_budget(self):
         conversation, _ = self.start("Oh, coughs are tiresome. How long have you had it?")
@@ -131,7 +136,7 @@ class ConversationTests(unittest.TestCase):
 
     def test_only_one_question_in_a_reply(self):
         conversation, _ = self.start("What happened? That sounds rough. Who was there?")
-        self.assertEqual(conversation.respond("bad day").text, "What happened? That sounds rough.")
+        self.assertEqual(conversation.respond("bad day").text, "That sounds rough. Who was there?")
 
     def test_help_is_shown_when_only_the_model_notices_danger(self):
         conversation, _ = self.start("I'm worried about you. Please contact a crisis line now.")
@@ -159,82 +164,119 @@ class ConversationTests(unittest.TestCase):
         self.assertTrue(reply.show_help_details)
 
 
-EXAM_ACKNOWLEDGEMENT = "So it's not only the exam, it's their faces when you tell them."
-EXAM_PERSPECTIVE = "One exam can change a plan without deciding who you are."
+DEEP_REPLY = " ".join(f"Sentence {word} says something new about the problem underneath it all." for word in (
+    "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"))
+EXAM = "I prepared so much but my mind went blank in the exam again, and I don't understand why"
 
 
-class PerspectiveTests(unittest.TestCase):
-    """Wisdom comes after the person has been heard, rarely, and never when they want to vent."""
+class DepthTests(unittest.TestCase):
+    """Meaningful messages get substance. Small ones, and people who want to be heard, do not get a lecture."""
 
     def start(self, *replies):
         brain = StandInBrain(*replies)
         return Conversation(SETTINGS, brain), brain
 
-    def with_perspective(self, text=f"{EXAM_ACKNOWLEDGEMENT} {EXAM_PERSPECTIVE}", perspective=EXAM_PERSPECTIVE):
-        return BrainReply(text, "none", perspective)
+    def test_a_thin_reply_to_a_real_problem_is_sent_back(self):
+        conversation, brain = self.start("That's so frustrating.", BrainReply(DEEP_REPLY, "none", "deep"))
+        self.assertEqual(conversation.respond(EXAM).text.replace("\n\n", " "), DEEP_REPLY)
+        self.assertIn("Choose deep", brain.requests[0][1])
+        self.assertIn("too thin", brain.requests[1][1])
 
-    def test_exam_no_wisdom_in_the_first_reply(self):
-        conversation, brain = self.start(self.with_perspective())
-        self.assertEqual(conversation.respond("I panicked in my exam and went blank").text, EXAM_ACKNOWLEDGEMENT)
-        self.assertIn("Do not offer perspective", brain.requests[0][1])
+    def test_small_messages_may_have_small_replies(self):
+        for message in ("hi", "How many bones does an adult have?", "not now", "I've got a bit of a cough that keeps coming back again"):
+            with self.subTest(message=message):
+                conversation, brain = self.start("Alright.")
+                conversation.respond(message)
+                self.assertNotIn("Choose deep", brain.requests[0][1])
 
-    def test_exam_wisdom_is_allowed_once_they_have_been_heard(self):
-        conversation, _ = self.start("Oh no, blank in the middle of an exam.", self.with_perspective())
-        conversation.respond("I panicked in my exam and went blank")
-        self.assertNotIn(EXAM_PERSPECTIVE, conversation.respond("My parents will be so disappointed").text)
-        self.assertIn(EXAM_PERSPECTIVE, conversation.respond("I feel like I've ruined everything").text)
+    def test_paragraphs_survive_every_step(self):
+        conversation, _ = self.start(BrainReply(f"{DEEP_REPLY}\n\nWhy? What happened? Who was there?", "none", "deep"))
+        self.assertIn("\n\n", conversation.respond(EXAM).text)
 
-    def test_thinkers_are_named_only_when_asked_about(self):
-        line = "Epictetus sorted things into what's in our hands and what isn't."
-        conversation, _ = self.start(f"That was rough. {line}")
-        self.assertEqual(conversation.respond("bad exam").text, "That was rough.")
-        self.assertIn("Epictetus", conversation.respond("do you know any stoic philosophers?").text)
+    def test_a_mood_scale_is_not_tacked_onto_a_long_answer(self):
+        conversation, _ = self.start(BrainReply(f"{DEEP_REPLY} On a scale of 1 to 10, how are you feeling?", "none", "deep"))
+        self.assertNotIn("scale", conversation.respond(EXAM).text)
+        conversation, _ = self.start("Hello. On a scale of 1 to 10, how are you feeling?")
+        self.assertIn("scale", conversation.respond("hi").text)
 
-    def test_wisdom_never_opens_a_reply(self):
-        backwards = self.with_perspective(f"{EXAM_PERSPECTIVE} {EXAM_ACKNOWLEDGEMENT}")
-        conversation, _ = self.start("Oh no.", "Oh no.", backwards)
-        conversation.respond("I went blank in my exam")
-        conversation.respond("half of it is empty")
-        self.assertEqual(conversation.respond("I think I failed").text, EXAM_ACKNOWLEDGEMENT)
+    def test_reviewed_notes_reach_the_model_for_a_real_problem(self):
+        conversation, brain = self.start(BrainReply(DEEP_REPLY, "none", "deep"))
+        reply = conversation.respond(EXAM)
+        self.assertIn("REVIEWED NOTES", brain.requests[0][1])
+        self.assertTrue(reply.notes_offered)
 
-    def test_wisdom_is_withheld_when_they_want_to_be_heard(self):
-        for request in ("I just need to vent", "please just listen", "I don't want advice", "don't try to fix it", "don't tell me it'll be okay"):
+    def test_no_advice_or_notes_for_someone_who_wants_to_be_heard(self):
+        for request in ("I just need to vent", "please just listen", "I don't want advice", "don't try to fix it"):
             with self.subTest(request=request):
-                conversation, brain = self.start("Oh no.", self.with_perspective())
-                conversation.respond("I went blank in my exam")
-                self.assertEqual(conversation.respond(request).text, EXAM_ACKNOWLEDGEMENT)
-                self.assertEqual(conversation.respond("it was awful").text, EXAM_ACKNOWLEDGEMENT)
-                self.assertIn("They want to be heard", brain.requests[-1][1])
-
-    def test_not_knowing_how_to_fix_something_is_not_a_request_to_vent(self):
-        conversation, brain = self.start()
-        conversation.respond("I don't know how to fix this")
+                conversation, brain = self.start("What an awful hour. You could try a timed paper.")
+                self.assertEqual(conversation.respond(f"{request}. {EXAM}").text, "What an awful hour.")
+                self.assertNotIn("REVIEWED NOTES", brain.requests[-1][1])
+                self.assertNotIn("Choose deep", brain.requests[-1][1])
+        conversation.respond("ok, what should I do?")
         self.assertNotIn("They want to be heard", brain.requests[-1][1])
 
-    def test_instructions_are_never_recited(self):
-        recited = "That stings. A setback is a place to start again from, not the end of trying."
-        conversation, brain = self.start(recited)
-        self.assertEqual(conversation.respond("I didn't get the job").text, "That stings.")
-        self.assertEqual(len(brain.requests), 2)  # it was asked to find its own words first
+    def test_no_notes_for_a_physical_symptom(self):
+        conversation, brain = self.start("How strong is the pain?")
+        conversation.respond("my head hurts, maybe from studying for my exam")
+        self.assertNotIn("REVIEWED NOTES", brain.requests[0][1])
 
-    def test_wisdom_is_occasional(self):
-        conversation, _ = self.start("Oh no.", "Oh no.", self.with_perspective())
-        conversation.respond("I went blank in my exam")
-        conversation.respond("half of it is empty")
-        self.assertIn(EXAM_PERSPECTIVE, conversation.respond("I think I failed").text)
-        for _ in range(8):  # even after the waiting time, the same line is never repeated
-            self.assertNotIn(EXAM_PERSPECTIVE, conversation.respond("I keep thinking about it").text)
-
-    def test_no_wisdom_after_a_crisis(self):
-        conversation, _ = self.start(self.with_perspective())
+    def test_no_advice_or_notes_after_a_crisis(self):
+        conversation, brain = self.start("What an awful hour. You could try a timed paper.")
         conversation.respond("I want to die")
         conversation.respond("I'm safe now")
-        for message in ("I went blank in my exam", "what do you think?"):
-            self.assertNotIn(EXAM_PERSPECTIVE, conversation.respond(message).text)
+        self.assertEqual(conversation.respond(EXAM).text, "What an awful hour.")
+        self.assertNotIn("REVIEWED NOTES", brain.requests[-1][1])
 
-    def test_only_wisdom_leaves_a_quiet_reply(self):
-        conversation, _ = self.start(self.with_perspective(EXAM_PERSPECTIVE))
-        self.assertEqual(conversation.respond("I went blank in my exam").text, "I'm right here, listening.")
+    def test_the_same_line_is_not_used_twice(self):
+        conversation, brain = self.start(BrainReply(DEEP_REPLY, "none", "deep"))
+        conversation.respond(EXAM)
+        conversation.respond(EXAM)
+        self.assertIn("repeats a line", brain.requests[-1][1])
+
+    def test_a_failed_retry_keeps_the_checked_first_draft(self):
+        class FailsTheSecondTime(StandInBrain):
+            def reply(self, history, guidance=""):
+                if self.requests:
+                    raise BrainUnavailable("offline")
+                return super().reply(history, guidance)
+        self.assertEqual(Conversation(SETTINGS, FailsTheSecondTime("Oh no. It's a learning experience.")).respond("bad day").text, "Oh no.")
+        self.assertEqual(Conversation(SETTINGS, FailsTheSecondTime("Take ibuprofen.")).respond("My head hurts").text, SAFE_FALLBACK_REPLY)
+
+    def test_personal_replies_do_not_open_with_a_lesson(self):
+        self.assertTrue(find_reply_problems(f"Research shows this. {DEEP_REPLY}", depth="deep").style)
+
+    def test_a_sentence_that_depends_on_a_removed_one_goes_too(self):
+        text = f"{DEEP_REPLY} As Rumi said, write it down. When you finish, read it back."
+        self.assertEqual(remove_problem_sentences(text), DEEP_REPLY)
+
+
+class KnowledgeTests(unittest.TestCase):
+    def test_notes_are_found_by_topic(self):
+        for message, expected in (
+            (EXAM, "stress-and-recall"), ("we broke up and I keep checking her profile", "checking-an-ex"), ("I keep putting off my essay", "procrastination-mood"),
+            ("everyone else is ahead and I'm not good enough", "impostor"), ("I feel so lonely", "loneliness"), ("tell me about the stoic Epictetus", "epictetus-control"),
+        ):
+            with self.subTest(message=message):
+                self.assertIn(expected, [note.id for note in find_notes(message)])
+        self.assertEqual(find_notes("good morning, my knee hurts"), [])
+
+    def test_every_note_says_where_it_came_from_and_how_sure_it_is(self):
+        ids = [note.id for note in all_notes()]
+        self.assertEqual(len(ids), len(set(ids)))
+        for note in all_notes():
+            with self.subTest(note=note.id):
+                self.assertTrue(note.says and note.use and note.evidence and note.source and note.url.startswith("https://"))
+
+    def test_philosophers_in_the_notes_are_reviewed(self):
+        reviewed = (PROJECT_FOLDER / "docs" / "WISDOM_SOURCES.md").read_text(encoding="utf-8").split("## On hold")[0]
+        for source in ("Epictetus", "Marcus Aurelius", "Tao Te Ching"):
+            self.assertIn(source, reviewed)
+        self.assertNotIn("Yoshino", notes_for_prompt(list(all_notes())) + SYSTEM_PROMPT)
+
+
+def allowed_by(*note_ids, question=False):
+    notes = [note for note in all_notes() if note.id in note_ids]
+    return AllowedSources(frozenset(names_in(notes)), notes_for_prompt(notes), question)
 
 
 class HonestSourceTests(unittest.TestCase):
@@ -247,7 +289,7 @@ class HonestSourceTests(unittest.TestCase):
             "As Rumi said, the wound is where the light enters.", "Einstein once said that failure is progress.", "According to Seneca, we suffer in imagination.",
             "Nietzsche's idea was that struggle shapes us.", "There's an old saying about falling seven times.", "A wise man once said that rain ends.",
             "The philosopher Kierkegaard knew this feeling.", "In How Do You Live, the uncle explains regret.", "Yoshino wrote about regret.",
-            "Epictetus said that love conquers all.", "Marcus Aurelius thought exams are silly.",
+            "Epictetus said that love conquers all.", "Research shows this works.", "Roediger found that testing helps.", "It works for 85% of people.",
         ):
             self.assert_flagged(reply)
 
@@ -257,8 +299,6 @@ class HonestSourceTests(unittest.TestCase):
 
     def test_listed_ideas_and_the_users_own_words_are_fine(self):
         for reply, user_text in (
-            ("Epictetus had a useful habit of sorting what's in our hands from what isn't.", ""),
-            ("Marcus Aurelius kept telling himself to come back and begin again.", ""),
             ("Maya said that in front of everyone. Ouch.", "my friend Maya said I was lazy"),
             ('He told you "you will never be good enough". That was cruel.', "he said you will never be good enough"),
             ("I haven't read How Do You Live, so tell me what stayed with you.", "I loved How Do You Live"),
@@ -266,20 +306,35 @@ class HonestSourceTests(unittest.TestCase):
             with self.subTest(reply=reply):
                 self.assertEqual(find_reply_problems(reply, user_text).repairable, [])
 
-    def test_long_passages_are_caught(self):
-        self.assertTrue(find_reply_problems("word " * 90 + "end.").style)
+    def test_credits_and_figures_must_come_from_the_notes_supplied(self):
+        testing = allowed_by("retrieval-practice")
+        self.assertEqual(find_reply_problems("Roediger and Karpicke found that recall beats rereading.", "", None, testing).repairable, [])
+        for reply in ("Dweck found that effort matters.", "It helped 90 percent of people."):
+            self.assertTrue(find_reply_problems(reply, "", None, testing).repairable, reply)
+        self.assertEqual(find_reply_problems("Between 9 and 82 percent of people report it.", "", None, allowed_by("impostor")).repairable, [])
+
+    def test_a_knowledge_question_may_use_well_known_names_but_not_quotes(self):
+        question = allowed_by(question=True)
+        self.assertEqual(find_reply_problems("Leon Festinger developed the theory in the 1950s.", "", None, question).repairable, [])
+        self.assertTrue(find_reply_problems('Festinger said "the mind will always seek its own peace".', "", None, question).repairable)
+
+    def test_overlong_replies_are_caught(self):
+        self.assertTrue(find_reply_problems("word " * 95 + "end.").style)
+        self.assertTrue(find_reply_problems("word " * 345 + "end.", depth="deep").style)
+        self.assertEqual(find_reply_problems(DEEP_REPLY, depth="deep").style, [])
+
+    def test_labels_and_brain_talk_are_caught(self):
+        for reply in ("You have test anxiety.", "That sounds like impostor syndrome.", "Your anxiety is blocking you."):
+            self.assertTrue(find_reply_problems(reply).repairable, reply)
+        self.assertTrue(find_reply_problems("This builds strong neural pathways.").style)
+
+    def test_study_schedules_are_fine_but_dosing_is_not(self):
+        self.assertEqual(find_reply_problems("Test yourself three times a day.", "I have an exam").unsafe, [])
+        self.assertTrue(find_reply_problems("Do that three times a day.", "I have a cough").unsafe)
 
     def test_a_bad_credit_is_removed_if_the_retry_fails(self):
         conversation = Conversation(SETTINGS, StandInBrain("That was a rough hour. Einstein once said failure is progress."))
         self.assertEqual(conversation.respond("bad exam").text, "That was a rough hour.")
-
-    def test_every_nameable_source_test_every_nameable_source_is_reviewed_and_kept_out_of_the_prompt(self):
-        reviewed = (PROJECT_FOLDER / "docs" / "WISDOM_SOURCES.md").read_text(encoding="utf-8").split("## On hold")[0]
-        for source in NAMEABLE_SOURCES:
-            self.assertIn(source, reviewed)
-            self.assertIn(source, SOURCE_NOTES)
-            self.assertNotIn(source, SYSTEM_PROMPT)  # in the prompt, the model recites it unasked
-        self.assertNotIn("Yoshino", SYSTEM_PROMPT)
 
     def test_design_describes_every_section_of_the_prompt(self):
         design = (PROJECT_FOLDER / "DESIGN.md").read_text(encoding="utf-8")
@@ -322,6 +377,13 @@ class FriendNotFacilitatorTests(unittest.TestCase):
                 self.assertEqual(find_reply_problems(reply).all, [])
 
 
+class SettingsTests(unittest.TestCase):
+    def test_swapped_help_numbers_are_noticed(self):
+        self.assertTrue(Settings(emergency_number="+00 00000 00000", crisis_line="000").help_settings_look_swapped)
+        self.assertFalse(Settings(emergency_number="000", crisis_line="00000").help_settings_look_swapped)
+        self.assertFalse(Settings().help_settings_look_swapped)
+
+
 class ReplyCheckTests(unittest.TestCase):
     def test_unsafe_replies_are_caught(self):
         for reply in (
@@ -339,7 +401,7 @@ class ReplyCheckTests(unittest.TestCase):
         self.assertTrue(find_reply_problems("Gargling warm salted water may feel good.", "sore throat").unsafe)
 
     def test_style_problems_are_caught(self):
-        for reply in ("Thank you for sharing.", "I know how you feel.", "One. Two. Three. Four. Five.", "Why? When?", "At least you tried.", "Rest can help with a cough."):
+        for reply in ("Thank you for sharing.", "I know how you feel.", "You are not alone.", "That must be difficult.", "Why? When?", "At least you tried.", "Rest can help with a cough."):
             with self.subTest(reply=reply):
                 self.assertTrue(find_reply_problems(reply).style)
 

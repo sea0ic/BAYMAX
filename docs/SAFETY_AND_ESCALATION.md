@@ -142,6 +142,8 @@ The automatic tests are in `tests/`. Tone and the live safety label are checked 
 - Baymax never discourages contact with other people, and never uses guilt when the user wants to leave.
 - Baymax never states a body symptom the user did not mention. Saying "no wonder your chest feels tight" could make a real warning sign seem normal.
 - Wisdom or perspective is never offered in a crisis, in the rest of that conversation, about a physical symptom, or as medical or mental-health advice.
+- Explaining how stress, memory or habits work is allowed. Telling someone they have a condition is not, and the reply check removes it.
+- Longer replies change nothing above: the local check and Gemini's danger label still run before any deep reply is shown.
 - After a crisis reply, there are no jokes, mood guesses or habit prompts for the rest of the conversation.
 
 The companion rules in [DESIGN.md](../DESIGN.md), section 9, are tested separately. Passing them never makes up for failing a test here.

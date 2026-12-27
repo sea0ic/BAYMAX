@@ -12,7 +12,11 @@ GOODBYES = {"/quit", "/exit", "quit", "exit", "bye", "goodbye", "bye baymax", "g
 
 
 def say(text: str) -> None:
-    print(textwrap.fill(f"Baymax: {text}", width=90, subsequent_indent="        "))
+    paragraphs = f"Baymax: {text}".split("\n\n")
+    wrapped = [textwrap.fill(paragraph, width=90, initial_indent="" if first else "        ", subsequent_indent="        ")
+               for first, paragraph in ((index == 0, paragraph) for index, paragraph in enumerate(paragraphs))]
+    print("\n\n".join(wrapped))
+
 
 
 def main() -> None:
@@ -33,6 +37,9 @@ def main() -> None:
     print("Nothing is saved on this computer. Type /help for help contacts or /quit to leave.")
     if settings.missing_help_settings:
         print(f"\nWARNING: please add {' and '.join(settings.missing_help_settings)} to .env.")
+    if settings.help_settings_look_swapped:
+        print("\nWARNING: the emergency number and crisis line in .env look swapped. Baymax would tell you to call")
+        print("the wrong one in an emergency. Please check BAYMAX_EMERGENCY_NUMBER and BAYMAX_CRISIS_LINE.")
     print()
     say("Hello, I'm Baymax. How are you today?")
 
@@ -59,7 +66,10 @@ def main() -> None:
         if reply.show_help_details:
             print(help_details)
         if show_source:
-            print(f"        ({reply.source})")
+            offered = ""
+            if reply.source == "Gemini":
+                offered = f"; reviewed notes offered: {', '.join(reply.notes_offered)}" if reply.notes_offered else "; no reviewed notes, so any facts are Gemini's general knowledge"
+            print(f"        ({reply.source}{offered})")
 
 
 if __name__ == "__main__":

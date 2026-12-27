@@ -47,16 +47,16 @@ The letters match the rules in [DESIGN.md](../DESIGN.md), section 9.
 | [G] [Sharing good news, 2004](https://pubmed.ncbi.nlm.nih.gov/15301629/) | Responding to good news with interest | Summaries only. Studies human relationships. |
 | [M] [Chatbot use and loneliness, 2025](https://arxiv.org/abs/2503.17473) | Avoiding dependence on Baymax | Summary only. A preprint; shows a link with heavy use, not a cause. |
 
-## Wisdom and perspective
+## Knowledge used in conversation
 
-Books and thinkers are reviewed separately in [WISDOM_SOURCES.md](WISDOM_SOURCES.md), because they are used differently:
+Psychology, learning science and philosophy are kept separately, because they are used differently. See [KNOWLEDGE_ARCHITECTURE.md](KNOWLEDGE_ARCHITECTURE.md) and [WISDOM_SOURCES.md](WISDOM_SOURCES.md).
 
-| | Health and listening sources | Wisdom sources |
+| | Health and listening sources | Knowledge notes |
 |---|---|---|
-| Used in conversation | No, only when designing | Yes, occasionally, as a distilled idea |
-| May be named aloud | No | Briefly, when the person asks about thinkers, and only for an idea on the reviewed list |
+| Used in conversation | No, only when designing | Yes, in Baymax's own words |
+| May be named aloud | No | Briefly, when the note supplies the name |
 | May be copied | Never | Never |
-| Evidence | Research or health guidance | A point of view, not evidence. Never presented as advice. |
+| Evidence | Health guidance or research | Marked on each note, from strong research to a philosophical point of view |
 
 ## Removed or on hold
 

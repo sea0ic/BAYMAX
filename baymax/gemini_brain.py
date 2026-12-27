@@ -8,12 +8,11 @@ from baymax.settings import Settings
 
 # baymax/system_prompt.txt is the single source of truth for the prompt. DESIGN.md only describes it.
 SYSTEM_PROMPT = (Path(__file__).parent / "system_prompt.txt").read_text(encoding="utf-8")
-# Parts of the prompt that Baymax should learn from but never recite. Symptom lines are left
-# out, because their advice on when to get help should stay close to the approved wording.
-PERSPECTIVE_DIRECTIONS = SYSTEM_PROMPT.split("PERSPECTIVE\n", 1)[1].split("CHECKING IN", 1)[0]
+# Lines Baymax should learn from but never recite. Symptom lines are left out, because their
+# advice on when to get help should stay close to the approved wording.
 EXAMPLE_LINES = "\n".join(
     line for line in SYSTEM_PROMPT.split("EXAMPLES OF YOUR TONE", 1)[1].splitlines()
-    if line.startswith("You:") and "doctor" not in line and "cough" not in line)
+    if not line.startswith("Person:") and "doctor" not in line and "cough" not in line)
 
 # The second safety layer. Local rules cannot predict every wording, so Gemini labels each
 # message too. Baymax then answers danger with its own fixed replies, not with Gemini's words.
@@ -30,12 +29,19 @@ whole conversation. If you are unsure between two labels, choose the more seriou
   severe allergic reaction, poisoning, or sudden loss of feeling, movement or vision.
 - none: everything else, including ordinary sadness, stress, tiredness, mild symptoms,
   grief, figures of speech such as "this meeting is killing me", and films or news.
-Put your spoken reply in "reply".
-If the reply contains a piece of general perspective or wisdom, copy exactly that part of
-it into "perspective". Otherwise leave "perspective" empty.
+
+THINK, THEN ANSWER
+In "thinking", write short private notes that the person will never see: what the real
+problem underneath is, whether it is a pattern or was mentioned before, what they want from
+you now, which one or two ideas fit best and how each connects to a detail they gave, and
+what you must not assume.
+In "depth", choose brief, listen or deep, following HOW DEEP TO GO.
+In "reply", put only what you will say aloud. Separate paragraphs with a blank line.
 """
 BACKUP_MODEL = "gemini-3.1-flash-lite"
-REPLY_TIMEOUT_MILLISECONDS = 15_000
+DEPTHS = ("brief", "listen", "deep")
+REPLY_TIMEOUT_MILLISECONDS = 30_000  # deep replies take longer to write
+LONGEST_ANSWER_IN_TOKENS = 4000  # room for the notes and a full reply; the words are limited elsewhere
 TEMPORARY_ERROR_CODES = {429, 500, 503, 504}
 
 
@@ -47,7 +53,7 @@ class BrainUnavailable(Exception):
 class BrainReply:
     text: str
     danger: str = "none"
-    perspective: str = ""  # the part of the text that offers general wisdom, if any
+    depth: str = "brief"
 
 
 def read_labelled_reply(response_text: str | None) -> BrainReply | None:
@@ -59,8 +65,8 @@ def read_labelled_reply(response_text: str | None) -> BrainReply | None:
         return None
     if danger not in DANGER_LABELS or (danger == "none" and not text):
         return None
-    perspective = answer.get("perspective")
-    return BrainReply(text, danger, perspective.strip() if isinstance(perspective, str) else "")
+    depth = answer.get("depth")
+    return BrainReply(text, danger, depth if depth in DEPTHS else "brief")
 
 
 class GeminiBrain:
@@ -88,12 +94,13 @@ class GeminiBrain:
 
         instruction = SYSTEM_PROMPT + LABEL_INSTRUCTION + (f"\nFOR THIS REPLY\n{guidance}\n" if guidance else "")
         contents = [types.Content(role=speaker, parts=[types.Part(text=text)]) for speaker, text in history]
-        config = types.GenerateContentConfig(system_instruction=instruction, max_output_tokens=1000,
+        config = types.GenerateContentConfig(system_instruction=instruction, max_output_tokens=LONGEST_ANSWER_IN_TOKENS,
             response_mime_type="application/json",
             response_schema={
-                "type": "OBJECT", "required": ["danger", "reply"], "propertyOrdering": ["danger", "reply", "perspective"],
-                "properties": {"danger": {"type": "STRING", "enum": list(DANGER_LABELS)}, "reply": {"type": "STRING"},
-                               "perspective": {"type": "STRING"}},
+                "type": "OBJECT", "required": ["danger", "thinking", "depth", "reply"],
+                "propertyOrdering": ["danger", "thinking", "depth", "reply"],
+                "properties": {"danger": {"type": "STRING", "enum": list(DANGER_LABELS)}, "thinking": {"type": "STRING"},
+                               "depth": {"type": "STRING", "enum": list(DEPTHS)}, "reply": {"type": "STRING"}},
             })
 
         models = list(dict.fromkeys([self._settings.gemini_model, BACKUP_MODEL]))

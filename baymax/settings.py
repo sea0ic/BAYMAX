@@ -33,6 +33,13 @@ class Settings:
         }
         return [name for name, value in named_values.items() if not value]
 
+    @property
+    def help_settings_look_swapped(self) -> bool:
+        """Emergency numbers are short. A long one here, beside a short crisis line, is probably a mix-up."""
+        def digits(value: str) -> int:
+            return sum(character.isdigit() for character in value)
+        return digits(self.emergency_number) > 6 and 0 < digits(self.crisis_line) <= 3
+
 
 def load_settings() -> Settings:
     load_dotenv(PROJECT_FOLDER / ".env")
