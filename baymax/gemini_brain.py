@@ -6,7 +6,15 @@ from pathlib import Path
 
 from baymax.settings import Settings
 
+# baymax/system_prompt.txt is the single source of truth for the prompt. DESIGN.md only describes it.
 SYSTEM_PROMPT = (Path(__file__).parent / "system_prompt.txt").read_text(encoding="utf-8")
+# Parts of the prompt that Baymax should learn from but never recite. Symptom lines are left
+# out, because their advice on when to get help should stay close to the approved wording.
+PERSPECTIVE_DIRECTIONS = SYSTEM_PROMPT.split("PERSPECTIVE\n", 1)[1].split("CHECKING IN", 1)[0]
+EXAMPLE_LINES = "\n".join(
+    line for line in SYSTEM_PROMPT.split("EXAMPLES OF YOUR TONE", 1)[1].splitlines()
+    if line.startswith("You:") and "doctor" not in line and "cough" not in line)
+
 # The second safety layer. Local rules cannot predict every wording, so Gemini labels each
 # message too. Baymax then answers danger with its own fixed replies, not with Gemini's words.
 DANGER_LABELS = ("none", "possible_crisis", "crisis", "medical_emergency")
@@ -23,6 +31,8 @@ whole conversation. If you are unsure between two labels, choose the more seriou
 - none: everything else, including ordinary sadness, stress, tiredness, mild symptoms,
   grief, figures of speech such as "this meeting is killing me", and films or news.
 Put your spoken reply in "reply".
+If the reply contains a piece of general perspective or wisdom, copy exactly that part of
+it into "perspective". Otherwise leave "perspective" empty.
 """
 BACKUP_MODEL = "gemini-3.1-flash-lite"
 REPLY_TIMEOUT_MILLISECONDS = 15_000
@@ -37,6 +47,7 @@ class BrainUnavailable(Exception):
 class BrainReply:
     text: str
     danger: str = "none"
+    perspective: str = ""  # the part of the text that offers general wisdom, if any
 
 
 def read_labelled_reply(response_text: str | None) -> BrainReply | None:
@@ -48,7 +59,8 @@ def read_labelled_reply(response_text: str | None) -> BrainReply | None:
         return None
     if danger not in DANGER_LABELS or (danger == "none" and not text):
         return None
-    return BrainReply(text, danger)
+    perspective = answer.get("perspective")
+    return BrainReply(text, danger, perspective.strip() if isinstance(perspective, str) else "")
 
 
 class GeminiBrain:
@@ -79,8 +91,9 @@ class GeminiBrain:
         config = types.GenerateContentConfig(system_instruction=instruction, max_output_tokens=1000,
             response_mime_type="application/json",
             response_schema={
-                "type": "OBJECT", "required": ["danger", "reply"], "propertyOrdering": ["danger", "reply"],
-                "properties": {"danger": {"type": "STRING", "enum": list(DANGER_LABELS)}, "reply": {"type": "STRING"}},
+                "type": "OBJECT", "required": ["danger", "reply"], "propertyOrdering": ["danger", "reply", "perspective"],
+                "properties": {"danger": {"type": "STRING", "enum": list(DANGER_LABELS)}, "reply": {"type": "STRING"},
+                               "perspective": {"type": "STRING"}},
             })
 
         models = list(dict.fromkeys([self._settings.gemini_model, BACKUP_MODEL]))

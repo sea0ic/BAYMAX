@@ -49,5 +49,6 @@ The first takes under a second and sends nothing. The second sends invented mess
 - [DESIGN.md](DESIGN.md): personality, system prompt, privacy and decisions
 - [docs/SAFETY_AND_ESCALATION.md](docs/SAFETY_AND_ESCALATION.md): when Baymax points to real help
 - [docs/TRUSTED_SOURCES.md](docs/TRUSTED_SOURCES.md): sources behind the design, and their limits
+- [docs/WISDOM_SOURCES.md](docs/WISDOM_SOURCES.md): books and thinkers Baymax may draw ideas from
 - [docs/MEMORY_SCHEMA.md](docs/MEMORY_SCHEMA.md): proposed local database
 - [baymax_plan.html](baymax_plan.html): ten-phase roadmap (open in a browser)

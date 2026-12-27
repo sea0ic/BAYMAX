@@ -47,6 +47,17 @@ The letters match the rules in [DESIGN.md](../DESIGN.md), section 9.
 | [G] [Sharing good news, 2004](https://pubmed.ncbi.nlm.nih.gov/15301629/) | Responding to good news with interest | Summaries only. Studies human relationships. |
 | [M] [Chatbot use and loneliness, 2025](https://arxiv.org/abs/2503.17473) | Avoiding dependence on Baymax | Summary only. A preprint; shows a link with heavy use, not a cause. |
 
+## Wisdom and perspective
+
+Books and thinkers are reviewed separately in [WISDOM_SOURCES.md](WISDOM_SOURCES.md), because they are used differently:
+
+| | Health and listening sources | Wisdom sources |
+|---|---|---|
+| Used in conversation | No, only when designing | Yes, occasionally, as a distilled idea |
+| May be named aloud | No | Briefly, when the person asks about thinkers, and only for an idea on the reviewed list |
+| May be copied | Never | Never |
+| Evidence | Research or health guidance | A point of view, not evidence. Never presented as advice. |
+
 ## Removed or on hold
 
 | Source | Decision | Why |
