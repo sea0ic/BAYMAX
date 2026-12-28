@@ -31,7 +31,7 @@ Add `--test-gemini-key` to check the key with Google. This only asks for the lis
 .\.venv\Scripts\python.exe -m baymax
 ```
 
-Type `/help` for your help contacts and `/quit` to leave. Add `--show-source` to see whether each reply came from this computer or from Gemini, and which reviewed knowledge notes were offered.
+Type `/help` for your help contacts and `/quit` to leave. Add `--show-source` to see where each reply came from, its response mode, and which reviewed knowledge notes were offered.
 
 Messages go to Google Gemini unless the local safety check handles them, and people may review free-tier content. Leave out names and private details. Nothing is saved on this computer yet.
 
@@ -39,17 +39,20 @@ Messages go to Google Gemini unless the local safety check handles them, and peo
 
 ```powershell
 .\.venv\Scripts\python.exe -m unittest discover -s tests -t .
+.\.venv\Scripts\python.exe -m evals.run
 .\.venv\Scripts\python.exe -m tests.live_gemini_check
 .\.venv\Scripts\python.exe -m tests.live_scenarios
 .\.venv\Scripts\python.exe -m tests.scenarios.live_loneliness
 ```
 
 The first takes under a second and sends nothing. The others send invented messages to Gemini and take one to four minutes; run one at a time, because of the free limit.
+`evals.run` writes the full replies to [evals/reading_log.md](evals/reading_log.md). Read them: the checks cannot judge everything.
 
 ## Documents
 
 - [DESIGN.md](DESIGN.md): personality, system prompt, privacy and decisions
 - [baymax/soul/SOUL.md](baymax/soul/SOUL.md) and [baymax/soul/VOICE.md](baymax/soul/VOICE.md): who Baymax is and how he speaks. Edit them, then restart Baymax
+- [docs/RESPONSE_MODES.md](docs/RESPONSE_MODES.md): the seven kinds of moment and how Baymax answers each
 - [baymax/situations/loneliness.md](baymax/situations/loneliness.md): how Baymax responds to loneliness
 - [docs/SAFETY_AND_ESCALATION.md](docs/SAFETY_AND_ESCALATION.md): when Baymax points to real help
 - [docs/TRUSTED_SOURCES.md](docs/TRUSTED_SOURCES.md): sources behind the design, and their limits

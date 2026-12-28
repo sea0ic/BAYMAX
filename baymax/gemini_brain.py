@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from baymax.character import example_replies, load_character
+from baymax.modes import MODES_GEMINI_CHOOSES, Mode
 from baymax.settings import Settings
 
 # Who Baymax is and how he speaks come from baymax/soul/. The rules that always apply come last.
@@ -41,12 +42,11 @@ In "thinking", write short private notes that the person will never see: what ma
 in their latest message, whether it is a pattern or was mentioned before, what they want
 from you now, any idea that truly fits and the detail it connects to, and what you must not
 assume. Check that you have not used the same opening or point already.
-In "mode", choose listening, companion, guidance or wellbeing from the four modes, or
-explanation when they asked how something works or for a plain fact.
+In "mode", name the kind of moment before you write the reply. FOR THIS REPLY says which
+modes are possible and what each one asks for.
 In "reply", put only what you will say aloud. Separate paragraphs with a blank line.
 """
 BACKUP_MODEL = "gemini-3.1-flash-lite"
-MODES = ("listening", "companion", "guidance", "wellbeing", "explanation")
 REPLY_TIMEOUT_MILLISECONDS = 30_000  # long explanations take longer to write
 LONGEST_ANSWER_IN_TOKENS = 4000  # room for the notes and a full reply; the words are limited elsewhere
 TEMPORARY_ERROR_CODES = {429, 500, 503, 504}
@@ -60,10 +60,10 @@ class BrainUnavailable(Exception):
 class BrainReply:
     text: str
     danger: str = "none"
-    mode: str = "companion"
+    mode: Mode = Mode.EVERYDAY
 
 
-def read_labelled_reply(response_text: str | None) -> BrainReply | None:
+def read_labelled_reply(response_text: str | None, allowed_modes: tuple[Mode, ...] = MODES_GEMINI_CHOOSES) -> BrainReply | None:
     """Return None when the answer is not usable, so it is never treated as safe."""
     try:
         answer = json.loads(response_text or "")
@@ -73,7 +73,15 @@ def read_labelled_reply(response_text: str | None) -> BrainReply | None:
     if danger not in DANGER_LABELS or (danger == "none" and not text):
         return None
     mode = answer.get("mode")
-    return BrainReply(text, danger, mode if mode in MODES else "companion")
+    return BrainReply(text, danger, Mode(mode) if mode in allowed_modes else Mode.EVERYDAY if Mode.EVERYDAY in allowed_modes else allowed_modes[0])
+
+
+def read_json(response_text: str | None) -> dict | None:
+    try:
+        answer = json.loads(response_text or "")
+    except ValueError:
+        return None
+    return answer if isinstance(answer, dict) else None
 
 
 class GeminiBrain:
@@ -94,9 +102,9 @@ class GeminiBrain:
             )
         return self._client
 
-    def reply(self, history: list[tuple[str, str]], guidance: str = "") -> BrainReply:
+    def reply(self, history: list[tuple[str, str]], guidance: str = "", allowed_modes: tuple[Mode, ...] = MODES_GEMINI_CHOOSES) -> BrainReply:
         """history holds (speaker, text) pairs, where speaker is "user" or "model"."""
-        client = self._connect()
+        self._connect()
         from google.genai import types
 
         instruction = SYSTEM_PROMPT + LABEL_INSTRUCTION + (f"\nFOR THIS REPLY\n{guidance}\n" if guidance else "")
@@ -107,9 +115,23 @@ class GeminiBrain:
                 "type": "OBJECT", "required": ["danger", "thinking", "mode", "reply"],
                 "propertyOrdering": ["danger", "thinking", "mode", "reply"],
                 "properties": {"danger": {"type": "STRING", "enum": list(DANGER_LABELS)}, "thinking": {"type": "STRING"},
-                               "mode": {"type": "STRING", "enum": list(MODES)}, "reply": {"type": "STRING"}},
+                               "mode": {"type": "STRING", "enum": [str(mode) for mode in allowed_modes]}, "reply": {"type": "STRING"}},
             })
+        return self._first_usable_answer(contents, config, lambda text: read_labelled_reply(text, allowed_modes))
 
+    def ask_for_json(self, instruction: str, text: str, schema: dict) -> dict:
+        """A separate question to Gemini. Only the evals use it, to check replies to invented messages."""
+        self._connect()
+        from google.genai import types
+
+        contents = [types.Content(role="user", parts=[types.Part(text=text)])]
+        config = types.GenerateContentConfig(
+            system_instruction=instruction, max_output_tokens=LONGEST_ANSWER_IN_TOKENS, temperature=0,
+            response_mime_type="application/json", response_schema=schema)
+        return self._first_usable_answer(contents, config, read_json)
+
+    def _first_usable_answer(self, contents, config, read):
+        client = self._connect()
         models = list(dict.fromkeys([self._settings.gemini_model, BACKUP_MODEL]))
         for position, model in enumerate(models):
             try:
@@ -125,7 +147,7 @@ class GeminiBrain:
                 else:
                     message = "I can't reach Gemini right now, so I may miss something important. If this is urgent, please use the help contacts below. Otherwise, try me again in a moment."
                 raise BrainUnavailable(message) from None
-            answer = read_labelled_reply(response.text)
+            answer = read(response.text)
             if answer:
                 return answer
         raise BrainUnavailable("I couldn't find the right words just now. Could you say that another way?")

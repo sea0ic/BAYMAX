@@ -1,8 +1,8 @@
 # Response modes
 
-- **Status:** second draft, with the owner's decisions of 28 December 2026. Waiting for approval, and nothing here is in the code yet
+- **Status:** approved on 28 December 2026 and in use
 - **Owner:** the person
-- **Last reviewed:** 28 December 2026 (first draft)
+- **Last reviewed:** 28 December 2026
 
 **Goal:** before Baymax answers, he knows what kind of moment it is. Each turn gets exactly one mode, and the mode decides the length, the question and whether knowledge is welcome.
 
@@ -40,6 +40,11 @@ The code decides steps 1 to 4, because clear wording marks them. For steps 5 to 
 *Why:* patterns cannot tell a joke from bad news, but a promise like "I don't want advice" should never depend on a model's judgement.
 
 If Gemini's danger label is raised, safety overrides whatever mode was chosen.
+
+Two details of how this is built:
+
+- While the last few messages mention a symptom, Gemini may also choose safety, because "since yesterday" does not name the cough again.
+- Gemini names the mode while it writes, so the code cannot know beforehand that a turn is story-known. It sends notes with such a turn only just after a request for help, marked "only if the mode is story-known".
 
 ### Length is a target
 
@@ -209,14 +214,15 @@ A mode says what kind of moment it is. A situation file, such as [loneliness.md]
 
 Layer 3 is a model checking a model, so it can be wrong in both directions. That is why `evals/reading_log.md` shows the full replies: reading them is the real test.
 
-## Changes to other files, after approval
+## Where it lives
 
-| File | Change |
+| File | What it holds |
 |---|---|
-| `baymax/soul/VOICE.md` | The new lengths, the question rule, only what the person said, a longer avoid list, and these modes instead of the current four |
-| `baymax/system_prompt.txt` | A step that names the mode first. The safety limits stay word for word |
-| `baymax/conversation.py`, `gemini_brain.py`, `reply_check.py` | Choosing the mode, and a targets check instead of the current limits |
-| `DESIGN.md` | Sections 2, 3 and 9 |
+| `baymax/modes.py` | Choosing the mode, and the target lengths |
+| `baymax/soul/VOICE.md` | How each mode sounds, the question rule, only what the person said, and the avoid list |
+| `baymax/system_prompt.txt` | A step that names the mode first. The safety limits did not change |
+| `baymax/conversation.py`, `gemini_brain.py`, `reply_check.py` | Using the mode, and checking the reply against it |
+| `evals/` | The scenarios, the checks and the reading log |
 
 ## Decisions made
 
@@ -226,3 +232,4 @@ All on 28 December 2026:
 2. "Never two in a row" is replaced by at most one question per reply, with no A-or-B menus.
 3. Loneliness follows the same question rule, and nothing else about it changes.
 4. Fresh news with a request for help gets one or two ideas first, then one question, without knowledge notes.
+5. Very good news may have one exclamation mark. Nothing else gets any.

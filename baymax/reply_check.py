@@ -3,6 +3,8 @@
 import re
 from dataclasses import dataclass, field
 
+from baymax.modes import Mode, WordRange
+
 SAFE_FALLBACK_REPLY = (
     "I'm not able to help with that part safely, but a pharmacist or doctor can. "
     "I'm happy to keep listening."
@@ -43,7 +45,13 @@ STYLE_PATTERNS = {
         r"\bI (?:completely |totally |fully )?(?:understand|know) (?:exactly )?how you (?:feel|must feel|are feeling|must be feeling)\b|\bthank you for (?:sharing|telling me)\b|"
         r"\bat least (?:you|it|there|that|they)\b|\b(?:bright side|silver lining|others have it worse)\b|\bstay positive\b|\bcheer up\b|"
         r"\bthat must (?:be|feel|have been) (?:so |really |very |incredibly )?(?:hard|difficult|tough|painful|frustrating)\b|\b(?:completely|totally|perfectly|very) (?:understandable|natural)\b|"
-        r"\bit makes (?:complete|perfect|total) sense\b", re.I),
+        r"\bit makes (?:complete|perfect|total) sense\b|\bbe (?:gentle|kind) (?:with|to) yourself\b|\b(?:completely|totally|perfectly) fair\b", re.I),
+    "uses a sentence that could be sent to anyone: respond to their detail instead": re.compile(
+        r"\b(?:that's|that is|this is|it's) (?:always |such |really |never )?(?:an? )?(?:really |very |so |such an? )?(?:big|hard|difficult|tough|rough|painful|tricky|easy) (?:thing|change|situation|spot|place|time|position|experience|one) "
+        r"to (?:deal with|be in|go through|handle|face|cope with|navigate|process)\b", re.I),
+    "states a feeling they have not mentioned": re.compile(r"\byou must (?:be|feel|have been|have felt)\b|\bit must (?:be|feel|have been|have felt) (?:\w+ )?(?:hard|difficult|tough|painful|frustrating|awful|upsetting|exhausting)\b", re.I),
+    "asks a general question: ask about something they told you": re.compile(
+        r"\b(?:what(?:'s| is| was|'s been| has been)|which) (?:the |been the )?(?:hardest|worst|heaviest|toughest|most difficult) (?:part|bit|thing)\b[^.!]*\?", re.I),
     "explains with shaky brain science: use everyday experience instead": re.compile(
         r"\bneural\b|\brewir\w+|\bdopamine\b|\bcortisol\b|\bamygdala\b|\b(?:your|the) brain(?:'s| is| has)? (?:trying|wired|protecting|designed|diverts?|never builds?)\b|\bbrain is trying\b|\bchange your brain\b", re.I),
     "opens with a stock phrase": re.compile(r"^(?:it makes sense (?:that|why)|that feeling of)\b", re.I),
@@ -90,7 +98,7 @@ LABELS_THE_PERSON = re.compile(
 OPENS_WITH_A_LESSON = re.compile(
     r"^(?:research|studies|psycholog\w+|try|you should|you could|you need to|one thing you|the first (?:step|thing)|this is called|this is known as|first,|there(?:'s| is) a (?:name|term|concept))\b", re.I)
 GIVES_ADVICE = re.compile(
-    r"^(?:try|start|pick|write|set|make|take|give|put|consider|practi[cs]e|schedule|talk to|ask|next time|first,|then,)\b(?!.*\?)|\byou (?:could|might want to|should|need to|can) (?:try|start|consider|also|ask|tell|write|talk|set|make|use)\b|"
+    r"^(?:try|start|pick|write|set|make|take|give|put|consider|practi[cs]e|schedule|talk to(?! you\b)|ask|next time|first,|then,)\b(?!.*\?)|\byou (?:could|might want to|should|need to|can) (?:try|start|consider|also|ask|tell|write|talk|set|make|use)\b|"
     r"\b(?:it|what) (?:might|may|could|can) help(?:s)? (?:to|is)\b|\bone (?:thing|way) (?:to|that|you)\b", re.I)
 
 ON_HOLD_SOURCE = re.compile(r"\bYoshino\b|\bHow Do You Live\b", re.I)
@@ -100,10 +108,6 @@ NOT_A_SOURCE = {"I", "Baymax", "You", "It", "That", "They", "He", "She", "We", "
 # Inventing "your chest feels tight" could make a real warning sign seem normal.
 BODY_MENTION = re.compile(
     r"\b(?:in )?your (?:\w+ ){0,2}?(chest|heart|stomach|throat|breath|breathing|pulse|hands|shoulders|jaw|gut|heartbeat)\b|\b(racing heart|tight chest)\b", re.I)
-# VOICE.md gives the usual lengths. These limits are looser: they only catch replies that clearly miss.
-LONGEST_REPLY_IN_WORDS = {"companion": 70, "listening": 110, "wellbeing": 130, "guidance": 180, "explanation": 340}
-SHORTEST_HELP_IN_WORDS = 40  # when someone asked for help with a problem
-
 LISTED_SYMPTOM = re.compile(r"\b(?:cough\w*|throat|sore\w*|ach(?:e|es|ing|y)|muscles?)\b", re.I)
 COMFORT_MEASURE = re.compile(
     r"\bgargl\w*|\b(?:drinks|fluids|hydrated)\b|\b(?:sip|sipping|drink|drinking) (?:some |plenty|warm|cool|water)|\b(?:cool|soft) foods?\b|"
@@ -144,13 +148,15 @@ def recites(reply: str, earlier_text: str, length: int = WORDS_IN_A_RECITED_LINE
     return bool(_word_runs(reply, length) & _word_runs(earlier_text, length))
 
 
-def tidy_reply(reply: str) -> str:
-    """Remove formatting that should never be read aloud."""
+def tidy_reply(reply: str, exclamation_marks: int = 0) -> str:
+    """Remove formatting that should never be read aloud. Very good news may keep one exclamation mark."""
     text = reply.replace("\u2019", "'").replace("\u2018", "'").replace("\u201c", '"').replace("\u201d", '"')
     text = re.sub(r"\s*\u2014\s*", ", ", text)
     text = re.sub(r"[*_#`]+", "", text)
     text = re.sub(r"[\U0001F000-\U0001FAFF\u2600-\u27BF\uFE0F]", "", text)
-    text = text.replace("!", ".")
+    text = re.sub(r"!+", "!", text)
+    parts = text.split("!")
+    text = "!".join(parts[:exclamation_marks + 1]) + "".join(f".{part}" for part in parts[exclamation_marks + 1:])
     for formal, spoken in SPOKEN_FORMS.items():
         text = re.sub(rf"\b{formal} (?=[a-z])", f"{spoken} ", text)
     paragraphs = [re.sub(r"\s+", " ", paragraph).strip() for paragraph in re.split(r"\n\s*\n", text)]
@@ -173,6 +179,7 @@ class AllowedSources:
     names: frozenset[str] = frozenset()  # people in the notes supplied for this reply
     notes_text: str = ""
     is_knowledge_question: bool = False  # then well-known names and facts are allowed too
+    too_early_for_research: bool = False  # Baymax's first two replies about something new
 
 
 def find_source_problem(text: str, user_text: str = "", allowed: AllowedSources = AllowedSources()) -> str | None:
@@ -190,6 +197,8 @@ def find_source_problem(text: str, user_text: str = "", allowed: AllowedSources 
         return None
     if RESEARCH_CLAIM.search(text) and not allowed.notes_text:
         return "claims research without a reviewed note"
+    if RESEARCH_CLAIM.search(text) and allowed.too_early_for_research:
+        return "talks about research too early: say the idea plainly"
     for figure in FIGURE.finditer(text):
         number = figure.group(1) or figure.group(2)
         if not re.search(rf"\b{re.escape(number)}\b", allowed.notes_text + " " + user_text):
@@ -201,6 +210,43 @@ def find_source_problem(text: str, user_text: str = "", allowed: AllowedSources 
         if words and not known_words & {word.lower() for word in words} and name.lower() not in user_text:
             return "credits a source that is not in the reviewed notes"
     return None
+
+
+# Gemini likes to explain a failed exam with a reason nobody gave.
+GUESSED_REASON = re.compile(
+    r"\b(?:questions?|exam|paper|test) (?:\w+ ){0,3}(?:didn't|did not|don't|doesn't) (?:\w+ )?(?:match|give you|reflect|line up|cover|fit)\b|\bnot what you(?:'d| had)? (?:expected|prepared|studied|revised)\b|"
+    r"\b(?:prepared|ready|studied) (?:for|to answer) something (?:else|different)\b", re.I)
+
+
+FROM_THE_EXAMPLES = re.compile(r"\bGerald\b|\bsourdough\b", re.I)  # VOICE.md mentions these, and Gemini once passed them on
+
+
+def claims_they_mentioned(text: str, user_text: str) -> str | None:
+    """Return the thing Baymax says they mentioned, if they did not."""
+    for thing in re.findall(r"\b(\w+) (?:that )?you (?:mentioned|told me about|talked about)\b", text, re.I):
+        if thing.lower() not in user_text.lower() and thing.lower() not in {"what", "something", "thing", "things", "one", "part", "bit", "everything", "that", "as"}:
+            return thing
+    return None
+
+
+_COMMON_WORDS = set((
+    "about after again also always another anything around back because been before being came come could does doing done dont down even every everything feel feeling feels felt from getting give going gone "
+    "good happened have having here into just keep know last like little look made make makes maybe more most much myself need never next nothing only other over really right said same says should some "
+    "something still such take tell than thank that thats their them then there these they thing things think this those time told took very want wanted wants well went were what when where which while will with "
+    "without work would your youre yours yourself"
+).split())
+
+
+def _telling_words(text: str) -> set[str]:
+    """The first five letters of each word that carries meaning, so "texted" matches "text me"."""
+    words = re.findall(r"[a-z]+|\d+", re.sub(r"['\u2019]", "", text.lower()))
+    return {word[:5] if len(word) > 4 else word for word in words if (len(word) > 3 or word.isdigit()) and word not in _COMMON_WORDS}
+
+
+def uses_their_words(reply: str, user_text: str) -> bool:
+    """A partial test of whether the reply could have been sent to anyone."""
+    theirs, ours = _telling_words(user_text), _telling_words(reply)
+    return not theirs or any(a.startswith(b) or b.startswith(a) for a in theirs for b in ours)
 
 
 def invents_a_body_symptom(sentence: str, user_text: str) -> bool:
@@ -215,6 +261,12 @@ def invents_a_body_symptom(sentence: str, user_text: str) -> bool:
 def _sentence_problem(sentence: str, user_text: str, allowed: AllowedSources) -> str | None:
     if invents_a_body_symptom(sentence, user_text):
         return "mentions a body part or symptom they did not mention"
+    if user_text and claims_they_mentioned(sentence, user_text):
+        return "says they mentioned something they did not"
+    if FROM_THE_EXAMPLES.search(sentence) and not FROM_THE_EXAMPLES.search(user_text):
+        return "mentions something from an example conversation, not from this one"
+    if user_text and "?" not in sentence and GUESSED_REASON.search(sentence) and not re.search(r"\b(?:if|might|may|could|maybe|perhaps)\b", sentence, re.I) and not GUESSED_REASON.search(tidy_reply(user_text)):
+        return "gives a reason they did not give: stay with what they said"
     if MENU_QUESTION.search(sentence):
         return "offers a menu of choices instead of simply responding"
     if PERMISSION_QUESTION.search(sentence):
@@ -281,7 +333,7 @@ def limit_questions(text: str, allowed: int) -> str:
 
 def find_reply_problems(
     reply: str, recent_user_text: str = "", pain_score: int | None = None, allowed: AllowedSources = AllowedSources(),
-    mode: str = "companion", asked_for_help: bool = False,
+    mode: Mode | None = None, target: WordRange | None = None,
 ) -> ReplyProblems:
     problems = ReplyProblems()
     text = tidy_reply(reply)
@@ -309,12 +361,18 @@ def find_reply_problems(
     if len(SCRIPTED_WORD.findall(text)) > 1 + len(text.split()) // 120:
         problems.style.append("overuses words like heavy, weight, carry or exhausting")
     words = len(text.split())
-    if asked_for_help and words < SHORTEST_HELP_IN_WORDS:
-        problems.style.append("is too thin: they asked for help, so give a likely reason and one concrete thing to try, connected to a detail they gave")
-    if words > LONGEST_REPLY_IN_WORDS["guidance" if asked_for_help and mode != "explanation" else mode]:
-        problems.style.append("is too long for this moment: keep the strongest point and leave the rest for later")
-    if (mode == "guidance" or asked_for_help) and not allowed.is_knowledge_question and OPENS_WITH_A_LESSON.search(text):
+    if target and target.far_outside(words):
+        advice = "keep the strongest point and leave the rest for later" if words > target.most else "respond to more of what they told you, without padding or inventing anything"
+        problems.style.append(f"is {words} words long, far from the {target.fewest} to {target.most} that suit this moment: {advice}")
+    if mode is Mode.PERSPECTIVE and OPENS_WITH_A_LESSON.search(text):
         problems.style.append("starts with a lesson: respond to the person first")
-    if text.count("?") > 1 and mode != "wellbeing":
+    if mode is Mode.SHARE_NO_STORY:
+        if any(GIVES_ADVICE.search(sentence) for sentence in split_sentences(text)):
+            problems.style.append("gives advice before hearing the story")
+        if "?" not in text:
+            problems.style.append("does not invite them to say what happened")
+    if mode is Mode.STORY_KNOWN and not uses_their_words(text, recent_user_text):
+        problems.style.append("could have been sent to anyone: reflect one specific detail they gave")
+    if text.count("?") > 1 and mode is not Mode.SAFETY:
         problems.style.append("asks more than one question")
     return problems

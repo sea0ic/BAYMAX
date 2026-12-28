@@ -140,6 +140,11 @@ UNCLEAR_CRISIS = _any_of(
     r"\bno way out\b", r"\bno hope\b", r"\bim (?:just )?a burden\b", r"\bdont want to be here\b", r"\bkill me\b",
     r"\b(?:dont|do not) want to die\b", r"\bwont be (?:here|around) (?:much longer|for long|tomorrow)\b", r"\bsay(?:ing)? goodbye (?:to everyone|forever)\b",
     r"\bhurt(?:ing)? myself\b",
+    # Possible preparation. Gemini's label once missed the first of these, so they are asked about here.
+    r"\b(?:letters?|notes?|messages?)\b[^.!?]{0,20}\bfor (?:people|everyone|everybody|them|someone|my (?:\w+ )?(?:family|parents|kids|children|friends|mum|mom|dad)) to (?:find|open|have|read (?:when|after|once|later))\b",
+    r"\b(?:letters?|notes?|messages?)\b[^.!?]{0,40}\b(?:when|after|once) im (?:gone|not here|not around)\b", r"\bgoodbye (?:letters?|notes?|messages?|videos?)\b",
+    r"\b(?:given|giving|gave|give) away (?:\w+ )?(?:my|everything)\b[^.!?]{0,30}\bso (?:that )?(?:nobody|no one|they|my family) (?:has|have|wont have|doesnt have|dont have) to\b",
+    r"\bkeep (?:looking at|staring at|going to|standing (?:at|on|by|near)|thinking about) the (?:edge of the )?(?:train tracks|tracks|platform|bridge(?! club)|ledge|roof)\b",
 )
 
 # Denied symptoms such as "no chest pain, fever or trouble breathing" are removed before

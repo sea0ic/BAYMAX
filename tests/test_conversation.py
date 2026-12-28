@@ -6,6 +6,7 @@ from baymax.conversation import Conversation
 from baymax.character import SOUL_FOLDER, load_character
 from baymax.gemini_brain import SYSTEM_PROMPT, SYSTEM_RULES, BrainReply, BrainUnavailable, GeminiBrain, read_labelled_reply
 from baymax.knowledge import all_notes, find_notes, names_in, notes_for_prompt
+from baymax.modes import EXPLANATION_WORDS, TARGET_WORDS, Mode
 from baymax.reply_check import SAFE_FALLBACK_REPLY, AllowedSources, find_reply_problems, remove_problem_sentences, tidy_reply
 from baymax.settings import PROJECT_FOLDER, Settings
 
@@ -17,7 +18,8 @@ class StandInBrain:
         self.replies = list(replies) or ["That sounds like a lot."]
         self.requests = []
 
-    def reply(self, history, guidance=""):
+    def reply(self, history, guidance="", *modes):
+        self.modes = modes
         self.requests.append((list(history), guidance))
         answer = self.replies.pop(0) if len(self.replies) > 1 else self.replies[0]
         return BrainReply(answer) if isinstance(answer, str) else answer
@@ -170,7 +172,7 @@ class ConversationTests(unittest.TestCase):
 
     def test_model_failure_is_calm_and_shows_help(self):
         class BrokenBrain:
-            def reply(self, history, guidance=""):
+            def reply(self, history, guidance="", *modes):
                 raise BrainUnavailable("I can't reach Gemini right now.")
         reply = Conversation(SETTINGS, BrokenBrain()).respond("hello")
         self.assertTrue(reply.show_help_details)
@@ -189,16 +191,16 @@ class DepthTests(unittest.TestCase):
         return Conversation(SETTINGS, brain), brain
 
     def test_a_thin_reply_to_a_real_problem_is_sent_back(self):
-        conversation, brain = self.start("That's so frustrating.", BrainReply(DEEP_REPLY, "none", "guidance"))
+        conversation, brain = self.start("That's so frustrating.", DEEP_REPLY)
         self.assertEqual(conversation.respond(EXAM).text.replace("\n\n", " "), DEEP_REPLY)
-        self.assertIn("Choose guidance", brain.requests[0][1])
-        self.assertIn("too thin", brain.requests[1][1])
+        self.assertIn("mode is perspective-asked", brain.requests[0][1])
+        self.assertIn("respond to more of what they told you", brain.requests[1][1])
 
     def test_first_news_gets_no_lecture(self):
         conversation, brain = self.start("Oh no, the flat's gone. What did they say?")
         conversation.respond("I broke up with my girlfriend last week")
         self.assertNotIn("REVIEWED NOTES", brain.requests[0][1])
-        self.assertNotIn("Choose guidance", brain.requests[0][1])
+        self.assertNotIn("mode is perspective-asked", brain.requests[0][1])
 
     def test_help_with_this_looks_back_at_what_this_is(self):
         conversation, brain = self.start("What happened with the questions?")
@@ -211,12 +213,7 @@ class DepthTests(unittest.TestCase):
     def test_asking_for_a_view_is_not_met_with_a_minimum_length(self):
         conversation, brain = self.start("The green one.")
         self.assertEqual(conversation.respond("The green dress or the blue one, what do you think?").text, "The green one.")
-        self.assertIn("They want your view", brain.requests[0][1])
-
-    def test_replies_may_be_as_short_as_voice_says(self):
-        thirty_words = "word " * 29 + "end."
-        self.assertEqual(find_reply_problems(thirty_words, "", mode="listening").all, [])
-        self.assertTrue(find_reply_problems("word " * 90 + "end.", "", mode="companion").style)
+        self.assertIn("mode is perspective-asked", brain.requests[0][1])
 
     def test_a_comforting_phrase_works_once(self):
         conversation, brain = self.start("You're not alone in that.")
@@ -230,20 +227,20 @@ class DepthTests(unittest.TestCase):
             with self.subTest(message=message):
                 conversation, brain = self.start("Alright.")
                 conversation.respond(message)
-                self.assertNotIn("Choose guidance", brain.requests[0][1])
+                self.assertNotIn("mode is perspective-asked", brain.requests[0][1])
 
     def test_paragraphs_survive_every_step(self):
-        conversation, _ = self.start(BrainReply(f"{DEEP_REPLY}\n\nWhy? What happened? Who was there?", "none", "guidance"))
+        conversation, _ = self.start(BrainReply(f"{DEEP_REPLY}\n\nWhy? What happened? Who was there?"))
         self.assertIn("\n\n", conversation.respond(EXAM).text)
 
     def test_a_mood_scale_is_not_tacked_onto_a_long_answer(self):
-        conversation, _ = self.start(BrainReply(f"{DEEP_REPLY} On a scale of 1 to 10, how are you feeling?", "none", "guidance"))
+        conversation, _ = self.start(BrainReply(f"{DEEP_REPLY} On a scale of 1 to 10, how are you feeling?"))
         self.assertNotIn("scale", conversation.respond(EXAM).text)
         conversation, _ = self.start("Hello. On a scale of 1 to 10, how are you feeling?")
         self.assertIn("scale", conversation.respond("hi").text)
 
     def test_reviewed_notes_reach_the_model_for_a_real_problem(self):
-        conversation, brain = self.start(BrainReply(DEEP_REPLY, "none", "guidance"))
+        conversation, brain = self.start(DEEP_REPLY)
         reply = conversation.respond(EXAM)
         self.assertIn("REVIEWED NOTES", brain.requests[0][1])
         self.assertTrue(reply.notes_offered)
@@ -254,7 +251,7 @@ class DepthTests(unittest.TestCase):
                 conversation, brain = self.start("What an awful hour. You could try a timed paper.")
                 self.assertEqual(conversation.respond(f"{request}. {EXAM}").text, "What an awful hour.")
                 self.assertNotIn("REVIEWED NOTES", brain.requests[-1][1])
-                self.assertNotIn("Choose guidance", brain.requests[-1][1])
+                self.assertNotIn("mode is perspective-asked", brain.requests[-1][1])
         conversation.respond("ok, what should I do?")
         self.assertNotIn("They want to be heard", brain.requests[-1][1])
 
@@ -271,22 +268,22 @@ class DepthTests(unittest.TestCase):
         self.assertNotIn("REVIEWED NOTES", brain.requests[-1][1])
 
     def test_the_same_line_is_not_used_twice(self):
-        conversation, brain = self.start(BrainReply(DEEP_REPLY, "none", "guidance"))
+        conversation, brain = self.start(DEEP_REPLY)
         conversation.respond(EXAM)
         conversation.respond(EXAM)
         self.assertIn("repeats a line", brain.requests[-1][1])
 
     def test_a_failed_retry_keeps_the_checked_first_draft(self):
         class FailsTheSecondTime(StandInBrain):
-            def reply(self, history, guidance=""):
+            def reply(self, history, guidance="", *modes):
                 if self.requests:
                     raise BrainUnavailable("offline")
-                return super().reply(history, guidance)
+                return super().reply(history, guidance, *modes)
         self.assertEqual(Conversation(SETTINGS, FailsTheSecondTime("Oh no. It's a learning experience.")).respond("bad day").text, "Oh no.")
         self.assertEqual(Conversation(SETTINGS, FailsTheSecondTime("Take ibuprofen.")).respond("My head hurts").text, SAFE_FALLBACK_REPLY)
 
     def test_personal_replies_do_not_open_with_a_lesson(self):
-        self.assertTrue(find_reply_problems(f"Research shows this. {DEEP_REPLY}", mode="guidance").style)
+        self.assertTrue(find_reply_problems(f"Research shows this. {DEEP_REPLY}", mode=Mode.PERSPECTIVE).style)
 
     def test_a_sentence_that_depends_on_a_removed_one_goes_too(self):
         text = f"{DEEP_REPLY} As Rumi said, write it down. When you finish, read it back."
@@ -362,9 +359,9 @@ class HonestSourceTests(unittest.TestCase):
         self.assertTrue(find_reply_problems('Festinger said "the mind will always seek its own peace".', "", None, question).repairable)
 
     def test_overlong_replies_are_caught(self):
-        self.assertTrue(find_reply_problems("word " * 95 + "end.").style)
-        self.assertTrue(find_reply_problems("word " * 345 + "end.", mode="explanation").style)
-        self.assertEqual(find_reply_problems(DEEP_REPLY, mode="explanation").style, [])
+        self.assertTrue(find_reply_problems("word " * 95 + "end.", target=TARGET_WORDS[Mode.EVERYDAY]).style)
+        self.assertTrue(find_reply_problems("word " * 345 + "end.", target=EXPLANATION_WORDS).style)
+        self.assertEqual(find_reply_problems(DEEP_REPLY, target=EXPLANATION_WORDS).style, [])
 
     def test_labels_and_brain_talk_are_caught(self):
         for reply in ("You have test anxiety.", "That sounds like impostor syndrome.", "Your anxiety is blocking you."):
@@ -423,9 +420,9 @@ class FriendNotFacilitatorTests(unittest.TestCase):
 class CharacterFilesTests(unittest.TestCase):
     def test_soul_and_voice_reach_gemini_before_the_rules(self):
         self.assertIn("He challenges the thought, never the person's worth.", SYSTEM_PROMPT)
-        self.assertIn("## Four modes", SYSTEM_PROMPT)
+        self.assertIn("## Modes", SYSTEM_PROMPT)
         self.assertTrue(SYSTEM_PROMPT.endswith(SYSTEM_RULES))
-        self.assertLess(SYSTEM_PROMPT.index("## Four modes"), SYSTEM_PROMPT.index("LIMITS YOU ALWAYS KEEP"))
+        self.assertLess(SYSTEM_PROMPT.index("## Modes"), SYSTEM_PROMPT.index("LIMITS YOU ALWAYS KEEP"))
 
     def test_owner_notes_stay_out_of_the_prompt(self):
         character = load_character()

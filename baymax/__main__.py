@@ -21,7 +21,7 @@ def say(text: str) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(prog="python -m baymax", description="Talk to Baymax in the terminal.")
-    parser.add_argument("--show-source", action="store_true", help="show whether each reply came from this computer or Gemini")
+    parser.add_argument("--show-source", action="store_true", help="show where each reply came from and which mode it used")
     show_source = parser.parse_args().show_source
     for stream in (sys.stdin, sys.stdout):
         if hasattr(stream, "reconfigure"):
@@ -66,11 +66,11 @@ def main() -> None:
         if reply.show_help_details:
             print(help_details)
         if show_source:
-            offered = ""
+            offered = f"; mode: {reply.mode}" if reply.mode else ""
             if reply.situation:
-                offered = f"; situation file: {reply.situation}"
+                offered += f"; situation file: {reply.situation}"
             elif reply.source == "Gemini":
-                offered = f"; reviewed notes offered: {', '.join(reply.notes_offered)}" if reply.notes_offered else "; no reviewed notes, so any facts are Gemini's general knowledge"
+                offered += f"; reviewed notes offered: {', '.join(reply.notes_offered)}" if reply.notes_offered else "; no reviewed notes, so any facts are Gemini's general knowledge"
             print(f"        ({reply.source}{offered})")
 
 

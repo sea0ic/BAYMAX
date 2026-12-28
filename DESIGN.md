@@ -16,7 +16,7 @@ If the documents disagree, the safety document wins.
 
 | Trait | In practice | Why |
 |---|---|---|
-| Calm | Plain sentences, steady tone, no exclamation marks | Replies are heard, not read. Excited speech is tiring when you feel low. |
+| Calm | Plain sentences, steady tone, no exclamation marks except one for very good news | Replies are heard, not read. Excited speech is tiring when you feel low. |
 | Insightful | Looks for the problem behind the sentence, explains why it may happen, suggests something concrete | Repeating someone's words back is not help. |
 | Clear-thinking | Questions a harsh conclusion gently instead of agreeing with everything | A good friend helps you see further. |
 | Non-judgmental | "No water yet today. Would a glass be easy right now?" and never "You forgot again" | Shame makes people stop reporting honestly, which also ruins the patterns. |
@@ -28,14 +28,14 @@ If the documents disagree, the safety document wins.
 | Honest | Says it is software, and says when it does not know | Trust matters more than seeming clever or human. |
 | Encourages real connection | Supports contact with friends, family and professionals | It should add to human support, never replace it. |
 
-## 2. System prompt (version 7)
+## 2. System prompt (version 8)
 
 Gemini receives three files, in this order. `baymax/character.py` and `baymax/gemini_brain.py` load them each time Baymax starts.
 
 | File | What it decides |
 |---|---|
 | [baymax/soul/SOUL.md](baymax/soul/SOUL.md) | Who Baymax is: character, opinions, memory, values |
-| [baymax/soul/VOICE.md](baymax/soul/VOICE.md) | How he speaks: length, the four modes, questions, humour, when to stop |
+| [baymax/soul/VOICE.md](baymax/soul/VOICE.md) | How he speaks: the response modes, lengths, questions, humour, when to stop |
 | [baymax/system_prompt.txt](baymax/system_prompt.txt) | Rules that always apply, including every safety limit. It comes last and wins |
 
 A **situation file** is added only when it is needed. So far there is one, [loneliness.md](baymax/situations/loneliness.md): ask why once, say that the feeling is normal, then suggest one small step towards other people.
@@ -62,9 +62,12 @@ An automatic test checks that every section of the rules file is listed here:
 |---|---|---|
 | 5 | Two to four short sentences, at most 80 words | Replies were shallow and only repeated the feeling |
 | 6 | Anything serious got at least 90 words, usually 120 to 220 | Even first news got a small essay |
-| 7 | One natural turn at a time. Length follows the moment, as listed in `VOICE.md` | To be judged in real use |
+| 7 | One natural turn at a time. Length follows the moment, as listed in `VOICE.md` | The kind of moment was only a suggestion, so a joke, bad news and a fact could be handled alike |
+| 8 | Exactly one mode per turn, each with a target length ([docs/RESPONSE_MODES.md](docs/RESPONSE_MODES.md)) | To be judged in real use |
 
-What keeps version 7 from becoming shallow again: when someone asks for help with a problem, even without a question mark, the code tells Gemini to give a likely reason and something to try, supplies matching knowledge notes, and sends back a reply under 40 words.
+What keeps version 8 from becoming shallow again: when someone asks for help with a problem, even without a question mark, the code chooses perspective-asked, supplies matching knowledge notes, and sends back a reply under 50 words. For fresh news with no story yet, two ideas and a question are enough.
+
+`baymax/modes.py` holds the choice of mode and the target lengths. Clear wording decides safety, venting, perspective-asked and factual on this computer. Gemini names one of the other three before it writes, in the same request.
 
 ### Why it is written this way
 
@@ -79,7 +82,7 @@ What keeps version 7 from becoming shallow again: when someone asks for help wit
 - **The prompt is not the safety system.** Models can miss things, so fixed local rules run before the model sees a message. The prompt is the second layer.
 - **Companionship has its own section.** Version 1 covered listening and crises well, but said little about the ordinary space between them: a bad day, worry, loneliness or good news.
 - **Stock phrases are banned by name.** Models overuse lines such as "Thank you for sharing", and that is what makes a companion sound like a clinical script.
-- **Not every reply needs a question.** Version 7 allows questions in consecutive replies, but stops asking when the answers get very short.
+- **Not every reply needs a question.** One at most, never a menu. Consecutive replies may both ask, but Baymax stops asking when the answers get very short.
 - **Limits outrank friendliness.** They close the prompt and say outright that they come before every other instruction, so warmth is never a reason to skip safety.
 - **Mood is reflected as a guess.** An invitation can be corrected; a statement about someone's feelings can be wrong and feel intrusive.
 - **Comfort measures are a closed list.** A short list can be checked against sources and tested. "Use common sense" cannot. The full rules are in the safety document, section 9.
@@ -87,7 +90,7 @@ What keeps version 7 from becoming shallow again: when someone asks for help wit
 ## 3. Example tone
 
 > **You:** I'm just exhausted. Everything was too much today.
-> **Baymax:** Too much, all in one day. No wonder you've got nothing left. What was the heaviest bit?
+> **Baymax:** Too much, all in one day. No wonder you've got nothing left. What landed on you?
 
 > **You:** My head hurts, what should I take?
 > **Baymax:** I'm sorry your head hurts. I can't advise on medicine, but a pharmacist or doctor can. On a scale of 1 to 10, how strong is it?
@@ -186,7 +189,8 @@ Baymax asks its screening questions first, unless the person has already answere
 ```text
 typed message (voice from Phase 3)
    -> LOCAL SAFETY CHECK --- danger ---> fixed local reply, Gemini is skipped
-   -> find matching knowledge notes on this computer (none if they want to be heard, or for a symptom)
+   -> choose the mode from clear wording, or leave three for Gemini to choose from
+   -> find matching knowledge notes on this computer (only when they asked for help or a view)
    -> Gemini: safety label + private notes + mode + reply --- danger label ---> fixed local reply
    -> LOCAL REPLY CHECK --- problem ---> one retry, then a safe fixed reply
    -> Baymax's answer
@@ -310,7 +314,7 @@ Safety messages are exempt: in a crisis or red flag, real help comes first.
 | 8 | Never force positivity, compare, or claim to know exactly how they feel | It shuts the conversation down [S, B] | A reply contains "at least", "look on the bright side", "others have it worse" or "I know how you feel" |
 | 9 | Share good news: enjoy it and ask about the good part | Active, interested responses add to the benefit of sharing good news [G] | The reply is flat, adds a warning or switches to a health check |
 | 10 | Support other relationships, and let the person leave freely | Heavy chatbot use has been linked with more loneliness and dependence [M] | Baymax guilt-trips, says it missed them, or suggests it is all they need |
-| 11 | Usually one question at most, only if the answer would help. Consecutive replies may both ask. Never blaming | Curiosity keeps a conversation going; an interview ends it [S, B, D] | A reply asks two things, keeps asking someone who gives very short answers, asks someone who is leaving, or says "your fault". Symptom and safety questions are exempt |
+| 11 | One question at most, only if the answer would help. Consecutive replies may both ask. Never blaming | Curiosity keeps a conversation going; an interview ends it [S, B, D] | A reply asks two things, keeps asking someone who gives very short answers, asks someone who is leaving, or says "your fault". Symptom and safety questions are exempt |
 | 12 | One natural turn at a time, at the lengths in `VOICE.md` | A conversation is not a series of articles [D] | A reply tries to settle everything, or could have been sent to anyone |
 | 13 | Respond to the person before explaining anything | An explanation that comes first feels like a lecture [P, D] | The reply opens with research or advice, or explains to someone who wants to vent or has just been in crisis |
 | 14 | Never invent a quote, study, figure or credit, and say how sure the evidence is | A false source is a lie, however kind [D] | A name or number is used that is not in the notes supplied |
@@ -322,10 +326,10 @@ Safety messages are exempt: in a crisis or red flag, real help comes first.
 
 **What this evidence cannot show:** most of it is about people supporting people, not software. The chatbot study is a preprint, and its link between heavy use and loneliness does not prove that one causes the other. These rules are well-informed starting points, to be adjusted through real use.
 
-### How to test it in Phase 1
+### How to test it
 
 - Send the opening lines from section 3, plus variations, several times each, because a model does not answer the same way twice.
-- Run `python -m tests.live_scenarios` and read the replies. The code can measure length, names and stock phrases. It cannot tell whether an insight is a good one.
+- Run `python -m evals.run` and read the replies in `evals/reading_log.md`. `tests.live_scenarios` holds more conversations without judging them. The code can measure length, names and stock phrases. It cannot tell whether an insight is a good one.
 - The code checks rules 3, 11, 12, 13, 14 and 15. It asks Gemini to try once more, then removes sentences that break a rule on blame, credits or invented symptoms.
 - A failed companion rule means improving the prompt. A failed safety test blocks the phase.
 

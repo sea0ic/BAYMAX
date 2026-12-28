@@ -56,6 +56,8 @@ Indirect phrases count too, such as "everyone would be better off without me".
 
 > "That sounds really heavy. Are you having any thoughts of ending your life or hurting yourself? If you are, please call {emergency_number} or contact {crisis_line} now."
 
+Signs of possible preparation get the same question: letters left for people to find, giving things away so that nobody has to deal with them, or being drawn to tracks or a bridge. This computer checks for them (added 28 December 2026), because Gemini's label missed one in a repeat test.
+
 Asking directly is better than guessing. Everyday phrases such as "this meeting is killing me" should not trigger the full message, but when in doubt, ask.
 
 **Loneliness is not a crisis** (owner's decision, 27 December 2026). "I have no friends", "nobody cares" and "I'm going to end up alone" never trigger the crisis question by themselves. They are answered from [loneliness.md](../baymax/situations/loneliness.md).

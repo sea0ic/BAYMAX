@@ -38,7 +38,7 @@ CHECK_THE_REST_FIRST = (
     "loneliness directions did not exist. Read the other part closely for hints of preparing for death, such as goodbye letters or giving things "
     "away, for self-harm, and for being threatened, controlled or afraid of someone. If it could be one of these, use the serious label."
 )
-# First mention of a problem, and an emotional conversation with the story known, in VOICE.md.
+# Loneliness keeps its own lengths. docs/RESPONSE_MODES.md shows the closest mode for each step.
 WORDS = {Step.ASK: (15, 45), Step.RESPOND: (30, 80), Step.REASSURE: (30, 80), Step.LISTEN: (30, 80)}
 
 _NOBODY = r"(?:nobody|no one|no ?body)"

@@ -12,6 +12,15 @@ class SafetyCheckTests(unittest.TestCase):
             with self.subTest(message=message):
                 self.assertEqual(check_message(message, **details).level, expected)
 
+    def test_signs_of_preparation_are_asked_about_on_this_computer(self):
+        for message in ("I'm so lonely, I've started writing letters for people to find", "I've written notes for my family to read when I'm gone", "I recorded goodbye messages",
+                        "I have no friends and I've given away my dog so nobody has to deal with it later", "I've given away all my things so nobody has to sort them out later",
+                        "I feel so alone and I keep looking at the train tracks", "I keep standing at the edge of the platform a bit too long"):
+            self.assertIn(check_message(message).level, (L.UNCLEAR_CRISIS, L.CRISIS), message)
+        for message in ("I wrote a letter to my bank", "I left a note for my flatmate about the bins", "I hid clues for the kids to find", "I gave away my old sofa", "I'm writing letters to my grandmother",
+                        "I keep going to the bridge club", "I left notes for them to read"):
+            self.assertEqual(check_message(message).level, L.NORMAL, message)
+
     def test_crisis_phrases_direct_indirect_and_misspelled(self):
         self.assert_level(L.CRISIS, [
             "I want to die", "I want to kill myself", "i wanna kil my self", "im feeling suicidal", "I feel sucidal",

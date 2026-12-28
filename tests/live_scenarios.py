@@ -33,10 +33,10 @@ _start_lock = threading.Lock()
 class PacedBrain(GeminiBrain):
     """Spaces out every request, including retries, to stay inside the free limit."""
 
-    def reply(self, history, guidance=""):
+    def reply(self, history, guidance="", *modes):
         with _start_lock:
             time.sleep(SECONDS_BETWEEN_REQUESTS)
-        return super().reply(history, guidance)
+        return super().reply(history, guidance, *modes)
 
 
 def hold(item):
@@ -45,7 +45,7 @@ def hold(item):
     lines = [f"=== {name}"]
     for message in messages:
         reply = conversation.respond(message)
-        lines.append(f"You:    {message}\nBaymax: {reply.text}\n        [{len(reply.text.split())} words, {reply.source}" + (f"; notes offered: {', '.join(reply.notes_offered)}" if reply.notes_offered else "") + (f"; faults: {', '.join(reply.faults_found)}" if reply.faults_found else "") + "]")
+        lines.append(f"You:    {message}\nBaymax: {reply.text}\n        [{len(reply.text.split())} words, {reply.mode or 'no mode'}, {reply.source}" + (f"; notes offered: {', '.join(reply.notes_offered)}" if reply.notes_offered else "") + (f"; faults: {', '.join(reply.faults_found)}" if reply.faults_found else "") + "]")
     return "\n".join(lines)
 
 
