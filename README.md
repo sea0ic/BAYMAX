@@ -33,7 +33,9 @@ Add `--test-gemini-key` to check the key with Google. This only asks for the lis
 
 Type `/help` for your help contacts and `/quit` to leave. Add `--show-source` to see where each reply came from, its response mode, and which reviewed knowledge notes were offered.
 
-Messages go to Google Gemini unless the local safety check handles them, and people may review free-tier content. Leave out names and private details. Nothing is saved on this computer yet.
+Messages go to Google Gemini unless the local safety check handles them, and people may review free-tier content. Leave out names and private details.
+
+Memory is off until you type `/memory on`. Then type `remember this` to save the last thing you said, or `remember that ...`. `/memory` shows what is saved and every command. Saving happens on this computer; matching facts are sent to Gemini with later messages.
 
 ## Test
 
@@ -58,5 +60,7 @@ The first takes under a second and sends nothing. The others send invented messa
 - [docs/TRUSTED_SOURCES.md](docs/TRUSTED_SOURCES.md): sources behind the design, and their limits
 - [docs/KNOWLEDGE_ARCHITECTURE.md](docs/KNOWLEDGE_ARCHITECTURE.md): what Baymax knows, how it is checked, and how it can grow
 - [docs/WISDOM_SOURCES.md](docs/WISDOM_SOURCES.md): books and thinkers Baymax may draw ideas from
+- [docs/PHASE2_MEMORY_PLAN.md](docs/PHASE2_MEMORY_PLAN.md): how Baymax's memory works, and what is built so far
 - [docs/MEMORY_SCHEMA.md](docs/MEMORY_SCHEMA.md): proposed local database
+- [research/](research/README.md): how we approached problems, what we learned, and eval results over time
 - [baymax_plan.html](baymax_plan.html): ten-phase roadmap (open in a browser)

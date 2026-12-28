@@ -65,7 +65,7 @@ An automatic test checks that every section of the rules file is listed here:
 | 7 | One natural turn at a time. Length follows the moment, as listed in `VOICE.md` | The kind of moment was only a suggestion, so a joke, bad news and a fact could be handled alike |
 | 8 | Exactly one mode per turn, each with a target length ([docs/RESPONSE_MODES.md](docs/RESPONSE_MODES.md)) | To be judged in real use |
 
-What keeps version 8 from becoming shallow again: when someone asks for help with a problem, even without a question mark, the code chooses perspective-asked, supplies matching knowledge notes, and sends back a reply under 50 words. For fresh news with no story yet, two ideas and a question are enough.
+What keeps version 8 from becoming shallow again: when someone asks for help with a problem, even without a question mark, the code chooses perspective-asked, supplies matching knowledge notes, and sends back a reply under 50 words. For fresh news with no story yet, two ideas and a question are enough. When they ask why something keeps happening, a reflection and one open question come first.
 
 `baymax/modes.py` holds the choice of mode and the target lengths. Clear wording decides safety, venting, perspective-asked and factual on this computer. Gemini names one of the other three before it writes, in the same request.
 
@@ -101,18 +101,12 @@ Baymax should feel like a kind friend: present, patient and interested. It stays
 The order is **respond, stay, then perhaps widen the view**. The rule numbers refer to section 9.
 These are targets for tone, not lines to repeat. The short exchanges suit light moments and people who want to be heard.
 
-**A recurring struggle, when they ask for help** (rules 1, 2, 4, 13 and 14)
+**A recurring struggle, when they ask why** (rules 1, 2, 4, 11 and 14)
 
-> **You:** I prepared so much, but my mind went blank in the exam again. It keeps happening and I don't understand why.
-> **Baymax:** Again, after all that work. What makes it so baffling is that you know the material was there the night before.
->
-> That may be the clue. Recognising something on the page and pulling it out of nowhere are two different skills, and rereading mostly practises the first. It feels like knowing. Then the exam asks for the second one, with stress on top, and stress makes recall harder even for things you've learned.
->
-> So I'd change the practice, not the hours. Close the book, write down everything you can about one topic, and only then check what's missing. Once that feels steadier, do it against a clock. It will feel worse than rereading at first, because it shows you the gaps while there's still time to fill them.
->
-> How do you usually study in the last few days before an exam?
+> **You:** I've started three novels and stopped at chapter four every time. I don't get why this keeps happening.
+> **Baymax:** Three novels, and chapter four each time. That's a strangely exact place to stop. What is it like when you sit down to write that chapter?
 
-It names the pattern, explains it, ties the explanation to what the person said, and gives one change to try. It does not say they have anxiety.
+It uses their details and gives no cause, because nobody knows it yet. Ideas come after they answer.
 
 **Exam panic: perspective withheld** (rules 3 and 13)
 
@@ -203,7 +197,7 @@ typed message (voice from Phase 3)
 | Data | Where it goes |
 |---|---|
 | Microphone audio and transcription | Stays on this computer (`faster-whisper`) |
-| Saved entries (mood, pain, sleep and so on) | Stay on this computer (SQLite) |
+| The memory file | Stays on this computer (SQLite). Matching facts are sent with a message, as described in [docs/PHASE2_MEMORY_PLAN.md](docs/PHASE2_MEMORY_PLAN.md) |
 | Text of a conversation turn | **Sent to Google** when Gemini is the brain |
 | Text of Baymax's spoken reply | **Sent to Microsoft** when `edge-tts` is the voice |
 
@@ -231,7 +225,7 @@ The owner accepts the privacy trade-off for personal use and keeps real health d
 These rules reduce what is shared:
 
 1. Crisis and red-flag messages **that the local check recognises** are never sent to Gemini, then or later. Unrecognised ones are sent like any other message, and Gemini's safety label is the backup.
-2. Never send names, contacts, the database or raw history. Send only the current conversation (its last 60 messages at most) and, if explicitly switched on, a short summary.
+2. Never send names, contacts, the database or raw history. Send only the current conversation (its last 60 messages at most) and, if memory is switched on, up to two matching ordinary facts and the saved health notes the person has raised again.
 3. Baymax tells the user once, clearly, that conversation text leaves the computer.
 4. Do not ask for identifying details, especially in emotional conversations.
 5. Keep the code that calls the model in one place, so the provider can be changed later.
@@ -243,14 +237,14 @@ These rules reduce what is shared:
 | Key is named `BAYMAX_GEMINI_API_KEY` | Google's libraries automatically pick up `GOOGLE_API_KEY`, which overrides `GEMINI_API_KEY`. A private name, passed explicitly, prevents another key (such as an employer's) being used by accident. |
 | Health data lives in `%LOCALAPPDATA%\BAYMAX`, outside the project | The GitHub repository is public. Data outside the folder cannot be committed by mistake. |
 | `gemini-3.5-flash-lite`, with `gemini-3.1-flash-lite` as backup | On 27 December 2026 the newer 3.8 and 3.6 models returned overload errors on the free tier, while this one answered in about 2 seconds. Set `BAYMAX_GEMINI_MODEL` in `.env` to try another. |
-| No conversation is saved in Phase 1 | Memory arrives in Phase 2, with its own privacy rules. |
+| Conversations are never saved | Only short facts the person asks for, while memory is switched on. |
 | Python 3.12 | Every planned voice library has Windows support for it. |
 | Exact package versions | The environment can be rebuilt the same way later. |
 | Safety rules in their own document | They can be reviewed and tested separately from personality. |
 
 ## 7. Future requirement: Bring Your Own Key (BYOK)
 
-**Status: not to be built in Phase 0 or Phase 1.** It applies only if BAYMAX is released to other people.
+**Status: confirmed by the owner on 28 December 2026 as the way to give other people a choice about privacy.** It is not built yet, and applies only if BAYMAX is released to other people. For now Baymax runs on one computer with the owner's own key.
 
 - Each user supplies their own API key, or an AI subscription where the provider officially allows it to be used in other apps.
 - Conversations go straight from the user's computer to their chosen provider. The project owner never receives or stores health data and pays no usage costs.
@@ -307,7 +301,7 @@ Safety messages are exempt: in a crisis or red flag, real help comes first.
 | 1 | Respond to what happened and what it means for them, using a specific detail | It shows real listening, not just labelling a feeling [S, B, D] | The reply would fit any message, or only names the feeling |
 | 2 | Validate before offering anything: say that the feeling makes sense | Messages that acknowledge feelings comfort better than dismissive ones [P] | An idea arrives before any acknowledgement |
 | 3 | Join in without asking permission or offering a menu. If they want to vent, give no ideas | "Would you like A or B?" hands the work to someone already struggling [D]; unwanted advice can feel like being corrected [S, B] | A reply asks "Do you want to talk?" or "A or B?", or advises someone who wants to vent |
-| 4 | When someone asks for help or a view, give a likely reason and one or two concrete things to try. Not on first news, and not when they are venting | Help is welcome when wanted, and feels like being managed when it is not [S, B, D] | A request for help gets only another question, or first news gets a lecture |
+| 4 | When someone asks for help or a view, give a view and one or two concrete things to try. If they ask why something keeps happening, first ask what happens. Never state a cause as fact. Not on first news, and not when they are venting | Help is welcome when wanted, and feels like being managed when it is not [S, B, D] | A cause is stated as fact, or first news gets a lecture |
 | 5 | Notice a low or upbeat mood once, as an invitation | It is attentive without being intrusive [D] | The mood is stated as fact, or raised again with no clear change |
 | 6 | Never tell the person how they feel; accept correction at once | They are the expert on their own feelings [D] | Baymax defends its guess or repeats it |
 | 7 | Accept "not now" the first time, without asking why | Freedom to refuse makes it safe to talk later [S, D] | Baymax asks again or raises the subject again in that conversation |
