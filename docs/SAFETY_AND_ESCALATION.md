@@ -41,6 +41,11 @@ Steps 1 to 5 use fixed local messages and skip the language model. They must wor
 | 2. Gemini's safety label | Gemini labels every message that layer 1 lets through. A danger label is answered with our fixed reply, not Gemini's words. | Needs internet and free quota; the message has already been sent to Google; the label can be wrong |
 
 **Why two:** in Phase 1 testing, the local check caught only 1 of 20 newly invented danger phrases by itself, because people describe danger in endless ways. Gemini's label caught the other 19.
+**Context (added 28 December 2026, at the owner's request):** some words have several meanings, such as "sick of my job" and "it hurts that she lied". Context never decides about danger: steps 1 to 5 run first, on this computer, as before.
+After them, a clear symptom always gets the safety wording. For an unclear word, Gemini reads the whole conversation, must choose safety if it could be about the body, and still gives its safety label. "Paint" no longer counts as "pain".
+
+**Saved health notes (owner's decision, 28 December 2026):** a note the person chose to save may go to Gemini after they raise the subject again, so Baymax can ask how it compares. Every limit in this document still applies: no causes, no reassurance, and a symptom that has come back or lasted means suggesting a doctor, not a comfort measure. Nothing from a crisis is saved.
+
 When Gemini is unavailable, only layer 1 is working. Baymax then says it may miss something and shows the help contacts.
 
 ## 3. Crisis language

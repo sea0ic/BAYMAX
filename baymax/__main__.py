@@ -6,6 +6,8 @@ import textwrap
 
 from baymax.conversation import Conversation
 from baymax.gemini_brain import GeminiBrain
+from baymax.memory import SavedMemory
+from baymax.memory_commands import MemoryCommands
 from baymax.settings import load_settings
 
 GOODBYES = {"/quit", "/exit", "quit", "exit", "bye", "goodbye", "bye baymax", "goodbye baymax", "good night", "goodnight"}
@@ -29,19 +31,21 @@ def main() -> None:
 
     settings = load_settings()
     help_details = f"[Help: emergency {settings.emergency_contact} | support {settings.crisis_contact}]"
-    conversation = Conversation(settings, GeminiBrain(settings))
+    conversation = Conversation(settings, GeminiBrain(settings), SavedMemory())
+    memory_commands = MemoryCommands(conversation)
 
     print("Baymax is a wellbeing companion, not a medical provider. It can miss an emergency.")
     print("What you type is sent to Google Gemini, except messages its local safety check handles.")
     print("On Gemini's free tier, people may review it, so leave out names and private details.")
-    print("Nothing is saved on this computer. Type /help for help contacts or /quit to leave.")
+    print(memory_commands.status())
+    print("Type /help for help contacts, /memory for what is saved, or /quit to leave.")
     if settings.missing_help_settings:
         print(f"\nWARNING: please add {' and '.join(settings.missing_help_settings)} to .env.")
     if settings.emergency_number_looks_personal:
         print("\nWARNING: BAYMAX_EMERGENCY_NUMBER in .env looks like a personal phone number, so Baymax will say")
         print("\"your local emergency number\" instead. Please correct it.")
     print()
-    say("Hello, I'm Baymax. How are you today?")
+    say(conversation.greet())
 
     while True:
         try:
@@ -61,8 +65,16 @@ def main() -> None:
             else:
                 say("Goodbye for now. Take care of yourself.")
             return
+        answer = memory_commands.answer(message)
+        if answer is not None:
+            print(answer)
+            continue
         reply = conversation.respond(message)
         say(reply.text)
+        for note in reply.saved_notes:
+            print(f"        [Your saved note, not sent to Gemini: {note}]")
+        if reply.offer_to_remember:
+            print("        [Type \"remember this\" and I'll keep what you just said for 14 days, so I can ask about it if you bring it up again.]")
         if reply.show_help_details:
             print(help_details)
         if show_source:
@@ -71,6 +83,8 @@ def main() -> None:
                 offered += f"; situation file: {reply.situation}"
             elif reply.source == "Gemini":
                 offered += f"; reviewed notes offered: {', '.join(reply.notes_offered)}" if reply.notes_offered else "; no reviewed notes, so any facts are Gemini's general knowledge"
+            if reply.facts_offered:
+                offered += f"; saved facts sent: {' | '.join(reply.facts_offered)}"
             print(f"        ({reply.source}{offered})")
 
 

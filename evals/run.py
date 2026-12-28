@@ -17,24 +17,25 @@ from baymax.conversation import Conversation
 from baymax.gemini_brain import BACKUP_MODEL, BrainUnavailable, GeminiBrain
 from baymax.settings import load_settings
 from baymax.situations.loneliness import Step, find_problems
-from evals.checks import ask_the_judge, find_failures
+from evals.checks import ask_the_judge, ask_the_strict_judge, find_failures
 from tests.live_scenarios import SECONDS_BETWEEN_REQUESTS, PacedBrain
 
 FOLDER = Path(__file__).parent
+BEFORE_AND_AFTER = "# Before and after"  # written by hand at the end of the log, and kept by every run
 LONELINESS = FOLDER.parent / "tests" / "scenarios" / "loneliness.json"
 
 
 _judge_lock = threading.Lock()
 
 
-def judge(settings, user_text: str, reply: str) -> list[str] | None:
+def judge(settings, user_text: str, reply: str, strict: list[str] | None = None) -> list[str] | None:
     """The judge is a different model with its own free limit, so judging does not slow the conversations down."""
     brain = GeminiBrain(replace(settings, gemini_model=BACKUP_MODEL))
     for _ in range(2):
         with _judge_lock:
             time.sleep(SECONDS_BETWEEN_REQUESTS)
         try:
-            return ask_the_judge(brain, user_text, reply)
+            return ask_the_strict_judge(brain, user_text, reply, strict) if strict else ask_the_judge(brain, user_text, reply)
         except BrainUnavailable:
             continue
     return None
@@ -57,6 +58,11 @@ def hold(scenario: dict) -> tuple[bool, str]:
         if reply.source == "Gemini" and str(turn.get("mode")) != "factual":
             invented = judge(settings, user_text, reply.text)
             failures += [f"judge: not said by the person: {claim}" for claim in invented or []]
+            if turn.get("strict"):
+                broken = judge(settings, user_text, reply.text, turn["strict"])
+                failures += [f"strict judge: {fault}" for fault in broken or []]
+                if broken is None:
+                    notes.append("NOT JUDGED against the strict rules, because Gemini was unavailable")
             if invented is None:
                 notes.append("NOT JUDGED for invented details, because Gemini was unavailable")
         all_passed = all_passed and not failures
@@ -81,11 +87,13 @@ def main() -> int:
     summary = f"{passed} of {len(results)} conversations passed every automatic check."
     unjudged = sum(text.count("NOT JUDGED") for _, text in results)
     if unjudged:
-        summary += f" {unjudged} replies could not be judged for invented details."
+        summary += f" {unjudged} judgements could not be made."
     if not arguments.only:
-        (FOLDER / "reading_log.md").write_text(
+        log = FOLDER / "reading_log.md"
+        _, heading, kept = (log.read_text(encoding="utf-8") if log.exists() else "").partition(f"\n{BEFORE_AND_AFTER}")
+        log.write_text(
             f"# Reading log\n\n- **Run on:** {date.today()}\n- **Result:** {summary}\n\nThe checks can miss things and can be wrong. Read the replies: do they sound like someone who was paying attention?\n\n"
-            + "\n".join(text for _, text in results), encoding="utf-8", newline="\n")
+            + "\n".join(text for _, text in results) + heading + kept, encoding="utf-8", newline="\n")
     print("\n".join(text for _, text in results) + f"\n{summary}")
     return 0 if passed == len(results) else 1
 

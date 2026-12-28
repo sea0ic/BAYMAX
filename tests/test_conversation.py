@@ -180,7 +180,7 @@ class ConversationTests(unittest.TestCase):
 
 DEEP_REPLY = " ".join(f"Sentence {word} says something new about the problem underneath it all." for word in (
     "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"))
-EXAM = "I prepared so much but my mind went blank in the exam again, and I don't understand why"
+EXAM = "I prepared so much but my mind went blank in the exam again, and I don't know what to do"
 
 
 class DepthTests(unittest.TestCase):
@@ -206,7 +206,7 @@ class DepthTests(unittest.TestCase):
         conversation, brain = self.start("What happened with the questions?")
         conversation.respond("I couldn't answer the exam questions")
         conversation.respond("I just don't get why this keeps happening to me")
-        self.assertIn("REVIEWED NOTES", brain.requests[-1][1])
+        self.assertNotIn("REVIEWED NOTES", brain.requests[-1][1])  # first he asks what happens
         conversation.respond("mostly I reread my notes")
         self.assertIn("REVIEWED NOTES", brain.requests[-1][1])
 

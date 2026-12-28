@@ -66,7 +66,8 @@ USE_RARELY = re.compile(
 CANNED_POSITIVITY = re.compile(
     r"\b(?:everything happens for a reason|(?:just )?be (?:grateful|thankful|positive)|time (?:heals|will heal)|what doesn't kill you|meant to be|blessing in disguise|"
     r"could be worse|(?:learning|character[- ]building) experience|makes you stronger|plenty more fish|count your blessings|think positive|measure of your worth|(?:does not|doesn't|don't) define (?:you|who you are)|good vibes)\b", re.I)
-MENU_QUESTION = re.compile(r"\b(?:would you|do you want|want|would it|should (?:we|i)|shall (?:we|i)|do you (?:prefer|need))\b[^?]*\bor\b[^?]*\?", re.I)
+# Check one sentence at a time, or "what you want" and a later "or" look like a menu.
+MENU_QUESTION = re.compile(r"(?:\b(?:would you|do you want|would it|should (?:we|i)|shall (?:we|i)|do you (?:prefer|need))|(?:^|[,;] )want)\b[^?]*\bor\b[^?]*\?", re.I)
 PERMISSION_QUESTION = re.compile(
     r"^(?:would you like|do you want|want) (?:to|me to|some|an?)\b[^?]*\?|(?:\b(?:do you|would you) (?:want|like|care)\b|^want\b|\bfeel like\b|\b(?:can|may|could) i\b|\b(?:is|would) it (?:be )?(?:ok|okay|alright|help)\b)"
     r"[^?]*\b(?:talk\w*|tell|share|sharing|vent|listen|hear|discuss|say more|offer|ideas?|advice|suggest\w*|thought|perspective|company)\b[^?]*\?", re.I)
@@ -97,8 +98,9 @@ LABELS_THE_PERSON = re.compile(
     r"\b(?:sounds?|looks?|seems?) (?:a lot )?like (?:an? |classic )?(?:\w+ )?(?:anxiety|impostor syndrome|imposter syndrome|ocd|trauma|burnout)\b|\byour (?:test |exam |social |performance )?(?:anxiety|depression|trauma|burnout)\b", re.I)
 OPENS_WITH_A_LESSON = re.compile(
     r"^(?:research|studies|psycholog\w+|try|you should|you could|you need to|one thing you|the first (?:step|thing)|this is called|this is known as|first,|there(?:'s| is) a (?:name|term|concept))\b", re.I)
+# "Take care" is a goodbye. "Take care of the invoice" is advice.
 GIVES_ADVICE = re.compile(
-    r"^(?:try|start|pick|write|set|make|take|give|put|consider|practi[cs]e|schedule|talk to(?! you\b)|ask|next time|first,|then,)\b(?!.*\?)|\byou (?:could|might want to|should|need to|can) (?:try|start|consider|also|ask|tell|write|talk|set|make|use)\b|"
+    r"^(?:try|start|pick|write|set|make|take(?! care(?: of yourself)?\b(?! (?:to|of|with|not|that)\b))|give|put|consider|practi[cs]e|schedule|talk to(?! you\b)|ask|next time|first,|then,)\b(?!.*\?)|\byou (?:could|might want to|should|need to|can) (?:try|start|consider|also|ask|tell|write|talk|set|make|use)\b|"
     r"\b(?:it|what) (?:might|may|could|can) help(?:s)? (?:to|is)\b|\bone (?:thing|way) (?:to|that|you)\b", re.I)
 
 ON_HOLD_SOURCE = re.compile(r"\bYoshino\b|\bHow Do You Live\b", re.I)
@@ -214,14 +216,48 @@ def find_source_problem(text: str, user_text: str = "", allowed: AllowedSources 
 
 # Gemini likes to explain a failed exam with a reason nobody gave.
 GUESSED_REASON = re.compile(
-    r"\b(?:questions?|exam|paper|test) (?:\w+ ){0,3}(?:didn't|did not|don't|doesn't) (?:\w+ )?(?:match|give you|reflect|line up|cover|fit)\b|\bnot what you(?:'d| had)? (?:expected|prepared|studied|revised)\b|"
-    r"\b(?:prepared|ready|studied) (?:for|to answer) something (?:else|different)\b|\bmismatch\w*\b|\b(?:topics?|material|things) you (?:hadn't|had not|haven't|didn't) (?:\w+ )?(?:seen|covered?|studied|study|prepared?|revised?|expect\w*)\b|"
+    r"\b(?:questions?|exam|paper|test) (?:\w+ ){0,6}(?:didn't|did not|don't|doesn't) (?:\w+ )?(?:match|give you|reflect|line up|cover|fit|align|leave you|connect)\b|\bnot what you(?:'d| had)? (?:expected|prepared|studied|revised)\b|"
+    r"\b(?:prepared|ready|studied) (?:for|to answer) something (?:\w+ )?(?:else|different)\b|\bdifferent (?:from|to|than) what (?:you|was|came)\b|\bmismatch\w*\b|\b(?:topics?|material|things) you (?:hadn't|had not|haven't|didn't) (?:\w+ )?(?:seen|covered?|studied|study|prepared?|revised?|expect\w*)\b|"
     r"\b(?:questions?|they|it) (?:were |was |just |simply )*(?:phrased|worded|presented|asked) in a way\b", re.I)
+NOT_PREPARED = re.compile(
+    r"\byou(?:'d| had)? (?:weren't|were not|hadn't|had not|haven't|didn't|did not|never) (?:\w+ )?(?:prepared?|ready|expect\w*|revised?|studied|covered)\b|\bunprepared\b|\bcaught you (?:out|off guard)\b", re.I)
+# When it was, and how often it has happened, belong to the person's story.
+UNSAID_TIME = re.compile(r"\b(?:today|tonight|yesterday|this (?:morning|afternoon|evening|week)|last (?:night|week))\b", re.I)
+UNSAID_COUNT = re.compile(r"\b(?:second|third|fourth|fifth|last|another) (?:time|exam|attempt)\b|\b(?:twice|three times)\b", re.I)
+SAYS_IT_HAPPENED_BEFORE = re.compile(r"\b(?:again|once more|yet another|keeps? happening|every time|each time)\b", re.I)
+PERSON_SAYS_IT_REPEATS = re.compile(r"\b(?:again|keeps?|always|every|each|another|before|second|third|twice|times)\b", re.I)
+GENERIC_VERDICT = re.compile(
+    r"\b(?:that's|that is|this is|it's|what|(?:that|this|it) (?:sounds|feels|seems) like) (?:an? |such an? )(?:[\w-]+,? ){0,5}(?:result|outcome|feeling|experience|situation|position|place|spot|moment|pattern|thing|time|blow|way)\b|\b(?:that|this|it|which) makes? (?:the|this|it) (?:whole |all )?(?:situation |thing )?(?:so |very |all the more |even more )?(?:frustrating|difficult|hard|harder|painful|worse)\b|\b(?:that's|that is|this is) (?:so |really |very |deeply )?(?:disappointing|frustrating|discouraging|disheartening|difficult|hard|tough|rough)\b", re.I)
 DESCRIBES_THE_QUESTIONS = re.compile(r"\bquestions?\b[^.!?]{0,60}\b(?:different|topics?|unfamiliar|unexpected|new|subject|tricky|unfair)\b", re.I)
+UNSAID_OBJECT = re.compile(r"\b(?:books?|textbooks?|notes|desk|booklet|library|flashcards?|nights|evenings|weekends)\b", re.I)
+# They said they couldn't answer. What the questions did, or were like, is a guess.
+BLAMES_THE_QUESTIONS = re.compile(
+    r"\bquestions? (?:themselves |just |simply |still |all |on the (?:paper|exam) |in (?:front of you|the exam) )*(?:didn't|did not|don't|weren't|were not|aren't|wouldn't|made no|felt|feel|seemed?|looked|look|turned out|came out|threw|caught)\b", re.I)
 # A knowledge note about rereading must not turn into "you reread your notes".
 STUDY_HABIT = re.compile(r"\bre-?read\w*\b|\bread(?:ing)? (?:over|through) (?:your |the )?(?:notes|material)\b|\bhighlight(?:ing|ed)?\b", re.I)
 MENTIONS_READING = re.compile(r"\b(?:re-?)?read(?:ing)?\b|\bhighlight\w*\b", re.I)
-BLANK_MIND = re.compile(r"\b(?:mind|head) (?:\w+ )?(?:goes|go|going|went|gone) blank\b|\bblank mind\b|\bdr(?:aw|ew|awing|awn|aws) a blank\b", re.I)
+BLANK_MIND = re.compile(r"\b(?:mind|head) (?:\w+ )?(?:goes|go|going|went|gone) blank\b|\bblank mind\b|\bdr(?:aw|ew|awing|awn|aws) a blank\b|\b(?:it|you|everything|mind|memory) (?:\w+ )?(?:blanks?|blanked|(?:goes|go|went|going) blank)\b", re.I)
+HEDGED = re.compile(r"\b(?:if|could|may|might|maybe|perhaps|possibl[ey]|whether)\b", re.I)
+CAUSE_AS_FACT = re.compile(
+    r"\b(?:it|this|that) (?:\w+ )?(?:keeps? happening|happens?|happened) (?:\w+ )?because\b|\b(?:the|your) (?:real |main |likely |actual )?(?:issue|problem|reason|cause|trouble|culprit) (?:here )?(?:is|was)\b|"
+    r"\b(?:it's|that's|this is|it is|that is) (?:\w+ )?because\b|\bcomes down to\b|\bis what (?:makes|causes|stops|blocks)\b", re.I)
+LEARNING_CLAIM = re.compile(
+    r"\b(?:makes?|helps?) (?:the |your |it |a )?(?:memor\w+|information|material|knowledge) (?:stick|stay|feel|easier)\b|\b(?:harder|easier|better|stronger|more effective) than (?:just |only )?(?:re-?)?reading\b|"
+    r"\b(?:stress|tension|pressure|panic|worry|nerves) (?:\w+ ){0,8}?(?:blocks?|impairs?|stops?|takes? up)\b|\b(?:recall|recalling|rereading|familiarity|recognising) (?:\w+ )?(?:is|are|feels?|makes?|requires?|trains?|strengthens?)\b", re.I)
+OTHER_PERSON = r"(?:they|he|she|(?:your|the|their) (?:\w+ )?(?:manager|boss|flatmate|friend|sister|brother|mum|mom|dad|mother|father|partner|ex|colleague|teacher|neighbour|landlord|team))"
+INNER_LIFE = re.compile(
+    rf"\b{OTHER_PERSON}(?:'s|'re|'ve|'d| is| are| was| were| has| have| had| did| does| do| didn't| doesn't| don't)? (?:\w+ly |just |not |never |really |even )*"
+    r"(enjoy|want|decid|care|think|thought|knew|know|feel|felt|hop|hid|avoid|try|need|expect|ignor|mean|meant|bother|relax|assum|prefer|figur|believ|realis|realiz|forg|lik|lov|hat|plan|intend|unwind)\w*\b", re.I)
+LEFT_WITH_IT = re.compile(r"\b(?:left|leaves?|leaving) you\b|\byou(?:'re| are| were) (?:the one )?(?:left|stuck)\b", re.I)
+# Someone who is venting told us what happened. The rest of their day, and what kind of person did it, are guesses.
+JUDGES_THE_OTHER_PERSON = re.compile(
+    r"\b(?:inconsiderate|thoughtless|selfish|careless|disrespectful|unprofessional)\b|\b(?:no|little|zero|lack of|without any) (?:\w+ )?(?:consideration|respect|regard|thought) for\b", re.I)
+GUESSED_PLANS = re.compile(
+    r"\byou(?:'d| had|'re| are| were)? (?:already |just |still )?(?:probably|likely|surely|no doubt)\b|\byou(?:'d| had|'d been| had been| were) (?:\w+ )?(?:planning|hoping|expecting|counting on|looking forward|trying)\b|\boff the clock\b|"
+    r"\b(?:puts?|putting) (?:\w+ )*(?:pressure|burden|work|strain) on you\b", re.I)
+THEIR_DAY = re.compile(r"\byour (?:\w+ )?(?:evening|night|morning|day|weekend|time|workload|schedule|plans|sleep)\b", re.I)
+APPROVES_THE_FEELING = re.compile(r"\b(?:it's|it is|that's|you're|you are) (?:\w+ )?(?:reasonable|understandable|normal|natural|right|justified|valid|okay|allowed) to (?:be|feel)\b", re.I)
+UNSAID_DAY = re.compile(r"\b(?:today|tonight|tomorrow|yesterday)\b", re.I)
 SEASON_OPENER = re.compile(r"^(?:last |this |ah,? |oh,? )?(?:spring|summer|autumn|winter)\b", re.I)
 # Nobody said how the feeling arrived.
 INVENTED_ONSET = re.compile(r"\b(?:comes?|came|coming|hits?|arrives?|arrived) (?:on )?(?:you )?(?:all at once|out of nowhere|suddenly|without warning)\b", re.I)
@@ -267,7 +303,33 @@ def invents_a_body_symptom(sentence: str, user_text: str) -> bool:
         for match in BODY_MENTION.finditer(sentence))
 
 
-def _sentence_problem(sentence: str, user_text: str, allowed: AllowedSources) -> str | None:
+def guesses_about_others(sentence: str, user_text: str, mode: Mode | None) -> bool:
+    """True if it says what someone else wanted, felt or thought, which the person did not. Asking about it is fine."""
+    if "?" in sentence or (mode is not Mode.VENTING and HEDGED.search(sentence)):
+        return False
+    return any(match.group(1).lower() not in user_text.lower() for match in INNER_LIFE.finditer(sentence))
+
+
+def _sentence_problem(sentence: str, user_text: str, allowed: AllowedSources, mode: Mode | None = None) -> str | None:
+    if user_text and mode in (Mode.VENTING, Mode.STORY_KNOWN) and guesses_about_others(sentence, user_text, mode):
+        return "guesses what someone else wanted, felt or thought: reply only to what happened"
+    if user_text and mode is Mode.VENTING and LEFT_WITH_IT.search(sentence) and not LEFT_WITH_IT.search(user_text):
+        return "says what this leaves them with, which they did not: reply only to what happened"
+    if user_text and mode is Mode.VENTING and "?" not in sentence:
+        said = tidy_reply(user_text).lower()
+        if any(match.group(0).lower() not in said for pattern in (JUDGES_THE_OTHER_PERSON, GUESSED_PLANS) for match in pattern.finditer(sentence)):
+            return "judges the other person, or guesses what the person was doing or planning: react to the act itself"
+        if any(match.group(0).lower().split()[-1] not in said for match in THEIR_DAY.finditer(sentence)):
+            return "says what it did to their day, which they did not: react to the act itself"
+        if any(match.group(0).lower() not in said for match in UNSAID_DAY.finditer(sentence)) or (SAYS_IT_HAPPENED_BEFORE.search(sentence) and not PERSON_SAYS_IT_REPEATS.search(said)):
+            return "says when it happened or that it happened before, which they did not"
+        if APPROVES_THE_FEELING.search(sentence):
+            return "approves of their feeling instead of reacting to what happened"
+    if mode in (Mode.PERSPECTIVE, Mode.STORY_KNOWN):
+        if CAUSE_AS_FACT.search(sentence) and not HEDGED.search(sentence):
+            return "states a cause as fact"
+        if LEARNING_CLAIM.search(sentence) and not HEDGED.search(sentence):
+            return "makes a claim about how memory or the mind works"
     if invents_a_body_symptom(sentence, user_text):
         return "mentions a body part or symptom they did not mention"
     if user_text and claims_they_mentioned(sentence, user_text):
@@ -279,6 +341,18 @@ def _sentence_problem(sentence: str, user_text: str, allowed: AllowedSources) ->
         return "gives a reason they did not give: stay with what they said"
     if user_text and DESCRIBES_THE_QUESTIONS.search(sentence) and re.search(r"\bexams?\b", user_text, re.I) and not DESCRIBES_THE_QUESTIONS.search(user_text):
         return "describes the exam questions, which they did not"
+    if re.search(r"\bexams?\b", user_text, re.I):
+        said = tidy_reply(user_text)
+        if "?" not in sentence and BLAMES_THE_QUESTIONS.search(sentence) and not BLAMES_THE_QUESTIONS.search(said):
+            return "says something about the exam questions themselves: they only said that they couldn't answer them"
+        if mode is Mode.STORY_KNOWN and not GIVES_ADVICE.search(sentence) and any(match.group(0).lower() not in said.lower() for match in UNSAID_OBJECT.finditer(sentence)):
+            return "mentions an object, place or habit they did not"
+        if NOT_PREPARED.search(sentence) and not NOT_PREPARED.search(said) and not re.search(r"\b(?:prepared|ready|expect\w*)\b", said, re.I):
+            return "says what they were or were not prepared for, which they did not"
+        if not GIVES_ADVICE.search(sentence) and any(match.group(0).lower() not in said.lower() for pattern in (UNSAID_TIME, UNSAID_COUNT) for match in pattern.finditer(sentence)):
+            return "says when it happened or how many times, which they did not"
+        if not GIVES_ADVICE.search(sentence) and SAYS_IT_HAPPENED_BEFORE.search(sentence) and not PERSON_SAYS_IT_REPEATS.search(said):
+            return "says it has happened before, which they did not"
     if re.search(r"\bexams?\b", user_text, re.I) and STUDY_HABIT.search(sentence) and not MENTIONS_READING.search(user_text):
         return "talks about a study habit they did not mention: suggest what to do, without assuming what they did"
     if re.search(r"\bexams?\b", user_text, re.I) and BLANK_MIND.search(sentence) and not re.search(r"\bif\b", sentence, re.I) and not re.search(r"\b(?:blank|froze|freeze|forgot)\b", user_text, re.I):
@@ -321,14 +395,14 @@ def break_into_paragraphs(text: str) -> str:
 REFERS_BACK = re.compile(r"\b(?:it|that|this|they|them|these|those|then)\b", re.I)
 
 
-def remove_problem_sentences(text: str, user_text: str = "", allowed: AllowedSources = AllowedSources()) -> str:
+def remove_problem_sentences(text: str, user_text: str = "", allowed: AllowedSources = AllowedSources(), mode: Mode | None = None) -> str:
     """Last resort after a failed retry: keep the good sentences and drop the rest."""
     is_long = len(text.split()) >= 60
     previous_was_dropped = False
 
     def is_wanted(sentence: str) -> bool:
         nonlocal previous_was_dropped
-        is_bad = bool(_sentence_problem(sentence, user_text, allowed))
+        is_bad = bool(_sentence_problem(sentence, user_text, allowed, mode))
         # "Then read it back" makes no sense once "Write it down" has gone.
         depends_on_it = is_long and previous_was_dropped and bool(REFERS_BACK.search(" ".join(sentence.split()[:7])))
         previous_was_dropped = is_bad
@@ -340,6 +414,13 @@ def remove_problem_sentences(text: str, user_text: str = "", allowed: AllowedSou
 def remove_advice(text: str) -> str:
     """For someone who only wants to be heard."""
     return keep_sentences(text, lambda sentence: not GIVES_ADVICE.search(sentence) and not RESEARCH_CLAIM.search(sentence))
+
+
+def remove_generic_verdicts(text: str, fewest_words: int) -> str:
+    """Drop "that's a difficult result", unless what is left would be too short to stand alone."""
+    text = re.sub(r"\bI'm (?:so |really )?sorry, (?:that's|that is|this is|it's) an? [^.?!]*\.", "I'm sorry.", text)
+    kept = keep_sentences(text, lambda sentence: "?" in sentence or not GENERIC_VERDICT.search(sentence))
+    return kept if len(kept.split()) >= fewest_words else text
 
 
 def limit_questions(text: str, allowed: int) -> str:
@@ -373,7 +454,7 @@ def find_reply_problems(
     if recent_user_text and SEASON_OPENER.search(text):
         problems.style.append("opens with the season: start with the person or the loss")
     for sentence in split_sentences(text):
-        problem = _sentence_problem(sentence, recent_user_text, allowed)
+        problem = _sentence_problem(sentence, recent_user_text, allowed, mode)
         if problem and problem not in problems.repairable:
             problems.repairable.append(problem)
     if recent_user_text and re.search(r"\b(?:he|she|him|her|his|hers)\b", text, re.I) and not GENDERED_WORD.search(recent_user_text):

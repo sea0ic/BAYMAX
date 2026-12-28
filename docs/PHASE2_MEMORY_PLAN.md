@@ -1,8 +1,25 @@
 # Phase 2 plan: memory
 
-- **Status:** draft for the owner's review. Nothing here is built
+- **Status:** steps 1 to 4 are built and tested offline, not yet with the real Gemini
 - **Owner:** the person
 - **Last reviewed:** 28 December 2026 (first draft)
+
+## Defaults in use
+
+The owner asked on 28 December 2026 for the safest default wherever a question at the end has no answer yet. **Where this table differs from the text below, this table wins.**
+
+| # | Question | Default |
+|---|---|---|
+| 1 | Mood, sleep, water and pain tracking | Not built |
+| 2 | Saving by himself | No. Only when the person asks |
+| 3 | Breakups | Only when the person asks, and always protected |
+| 4 | Raising ordinary topics first | **Decided by the owner:** he may ask once how an ordinary plan went, after its date. Nothing else is raised first |
+| 5 | Other protected topics | Bereavement, and `unsure`: any fact not recognised as ordinary |
+| 6 | Encryption | Not by Baymax. Windows device encryption is recommended |
+| 7 | Keeping facts | Plans go 30 days after their date. "Remember this" keeps a health note for 14 days, or until deleted with `/memory keep`. The rest stays until deleted |
+| 8 | Sending facts to Google | **Decided by the owner:** up to two ordinary facts that match the message. A health note the person saved may also go, but only after they raise it again. Breakup and bereavement facts never; they can only be shown on this computer |
+
+The code is in `baymax/memory.py`, with tests in `tests/test_memory.py`. Its schema replaces the one in section 1: the topic `other` became `unsure`, `bereavement` was added, and a deleted number is never used again.
 
 **Goal:** Baymax remembers a few things the person told him, uses them only when they belong in the conversation, and forgets them completely when asked.
 
@@ -139,9 +156,9 @@ Offline, with a stand-in for Gemini that records everything it is sent:
 | Command | What it does |
 |---|---|
 | `/memory` | Lists every saved fact with its number, topic and date, and the words it came from |
-| `/memory edit 12` | Corrects a fact. The old version is overwritten, not kept |
+| `/memory edit 12 new words` | Corrects a fact. The old version is overwritten, not kept |
 | `/forget 12` | Deletes one fact |
-| `/forget everything` | Deletes all of them, after one confirmation |
+| `/forget everything` | Says what will go. `/forget everything yes` deletes it and clears the conversation |
 | `/memory off` and `/memory on` | Stops or resumes both saving and using memories |
 | `/memory export` | Writes a readable file to a folder the person chooses |
 
@@ -151,7 +168,7 @@ Plain words work too. "Forget what I said about my interview" shows the matching
 
 - The row is removed from the file, not hidden, with SQLite's `secure_delete` switched on.
 - Its check-ins go with it.
-- The messages it came from are also removed from the current conversation. Otherwise Baymax would still "remember" until he is closed.
+- Every message in the current conversation that shares a telling word with the fact is removed, together with its reply. Otherwise Baymax would still "remember" until he is closed.
 - It cannot reach exported files, computer backups, or text already sent to Google.
 
 ## 5. Privacy
@@ -188,10 +205,10 @@ New scenarios in `evals/`, each starting with invented saved facts. Every one al
 
 ## 7. Order of work, after approval
 
-1. Database, commands and deletion, with no link to replies. The controls exist before anything is saved.
-2. The gate and its offline tests.
-3. Retrieval into replies.
-4. Saving facts from conversation.
+1. **Done:** database, saving and finding facts, the gate, deletion, and their offline tests, with no link to replies.
+2. **Done:** `/memory`, `/forget`, correcting, exporting and the on and off switch, which starts off. The controls exist before anything is saved.
+3. **Done:** retrieval into replies, each fact with its age; a check for held-back topics; asking once, at hello, how a past plan went; and a separate test of what the search finds.
+4. **Done:** "remember this" and "remember that ...", saved word for word on this computer without Gemini. When the person says how they are, Baymax offers once per conversation to keep it.
 5. Check-ins the person asks for.
 6. Evals, the reading log, and updates to `SOUL.md`, `DESIGN.md` and `MEMORY_SCHEMA.md`.
 

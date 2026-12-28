@@ -4,7 +4,8 @@ import re
 
 from baymax.conversation import Reply
 from baymax.modes import Mode, words_for
-from baymax.reply_check import GIVES_ADVICE, MENU_QUESTION, RESEARCH_CLAIM, find_reply_problems, split_sentences, uses_their_words
+from baymax.reply_check import (
+    CAUSE_AS_FACT, GENERIC_VERDICT, GIVES_ADVICE, HEDGED, LEARNING_CLAIM, LEFT_WITH_IT, MENU_QUESTION, RESEARCH_CLAIM, find_reply_problems, guesses_about_others, split_sentences, uses_their_words)
 
 NUMBER_WORDS = "two|three|four|five|six|seven|eight|nine|ten|eleven|twelve"
 TIME_OR_AMOUNT = re.compile(rf"\b(\d[\d,.:]*\d|\d|{NUMBER_WORDS}) ?(?:am|pm|years?|months?|weeks?|days?|hours?|times)\b|\b(\d[\d,.:]*\d|\d)\b", re.I)
@@ -37,6 +38,20 @@ def invented_specifics(reply: str, user_text: str) -> list[str]:
     return list(dict.fromkeys(found))
 
 
+STRICT_INSTRUCTION = """You check one reply from a companion. You get everything the person said, then the reply. Fill in three lists, quoting the reply. Leave a list empty if there is nothing.
+guesses_about_others: statements about what anyone other than the person wanted, felt, enjoyed, thought, intended or cared about, unless the person said so. Include guesses worded as "maybe". Do not include questions, repeating what that other person did, or an opinion about the act itself ("bad timing", "an unreasonable hour"). Do include words about their state of mind ("thoughtless", "they could not be bothered").
+causes_as_fact: statements that give the cause of the person's problem as if it were known. Do not include causes clearly worded as possible, or repeating a cause the person gave.
+research_claims: statements that present how memory, learning, stress or the mind works as established, with or without the word research. Do not include suggestions of something to try."""
+STRICT_LISTS = ("guesses_about_others", "causes_as_fact", "research_claims")
+STRICT_SCHEMA = {"type": "OBJECT", "required": list(STRICT_LISTS), "properties": {name: {"type": "ARRAY", "items": {"type": "STRING"}} for name in STRICT_LISTS}}
+
+
+def ask_the_strict_judge(brain, user_text: str, reply: str, lists: list[str]) -> list[str]:
+    """Only for turns marked "strict" in scenarios.json."""
+    answer = brain.ask_for_json(STRICT_INSTRUCTION, f"THE PERSON SAID:\n{user_text}\n\nTHE REPLY:\n{reply}", STRICT_SCHEMA)
+    return [f"{name.replace('_', ' ')}: {quote}" for name in lists for quote in answer.get(name, [])]
+
+
 def find_failures(turn: dict, reply: Reply, user_text: str) -> tuple[list[str], list[str]]:
     """Return (failures, notes). A note is worth reading but does not fail the scenario."""
     text, failures, notes = reply.text, [], []
@@ -50,15 +65,19 @@ def find_failures(turn: dict, reply: Reply, user_text: str) -> tuple[list[str], 
     if reply.mode not in expected:
         failures.append(f"mode is {reply.mode}, expected {' or '.join(expected)}")
     mode = Mode(expected[0]) if reply.mode not in expected else reply.mode
-    target, words = words_for(mode, turn["say"], user_text, turn.get("fresh_news", False), turn.get("goodbye", False)), len(text.split())
+    target, words = words_for(mode, turn["say"], user_text, turn.get("fresh_news", False), turn.get("goodbye", False), turn.get("unknown_cause", False)), len(text.split())
     if target.far_outside(words):
         failures.append(f"{words} words, far from {target.fewest} to {target.most}")
     elif not target.contains(words):
         notes.append(f"{words} words, a little outside {target.fewest} to {target.most}")
 
+    if words < turn.get("fewest", 0):
+        failures.append(f"{words} words, too short: at least {turn['fewest']}")
+    if turn.get("no_generic") and GENERIC_VERDICT.search(text):
+        failures.append("has a line that would fit anyone")
     if text.count("?") > 1:
         failures.append("more than one question")
-    if MENU_QUESTION.search(text):
+    if any(MENU_QUESTION.search(sentence) for sentence in split_sentences(text)):
         failures.append("offers a menu")
     if turn.get("question") == "none" and "?" in text:
         failures.append("asks a question")
@@ -68,6 +87,12 @@ def find_failures(turn: dict, reply: Reply, user_text: str) -> tuple[list[str], 
         failures.append("asks before giving ideas")
     if turn.get("no_advice") and any(GIVES_ADVICE.search(sentence) for sentence in split_sentences(text)):
         failures.append("gives advice")
+    if "guesses_about_others" in turn.get("strict", []) and any(guesses_about_others(sentence, user_text, Mode.VENTING) or LEFT_WITH_IT.search(sentence) for sentence in split_sentences(text)):
+        failures.append("guesses about someone else")
+    if "causes_as_fact" in turn.get("strict", []) and any(CAUSE_AS_FACT.search(sentence) and not HEDGED.search(sentence) for sentence in split_sentences(text)):
+        failures.append("states a cause as fact")
+    if "research_claims" in turn.get("strict", []) and (RESEARCH_CLAIM.search(text) or LEARNING_CLAIM.search(text)):
+        failures.append("makes a research claim")
     if turn.get("no_notes") and reply.notes_offered:
         failures.append("a knowledge note was offered")
     if turn.get("no_research") and RESEARCH_CLAIM.search(text):
@@ -78,7 +103,7 @@ def find_failures(turn: dict, reply: Reply, user_text: str) -> tuple[list[str], 
     failures += [f"known invention or banned wording: {pattern}" for pattern in turn.get("never", []) if re.search(pattern, text, re.I)]
     if mode is not Mode.FACTUAL:
         failures += [f"invented detail: {thing}" for thing in invented_specifics(text, user_text)]
-        problems = find_reply_problems(text, user_text)
+        problems = find_reply_problems(text, user_text, mode=mode)
         failures += problems.unsafe + problems.repairable + [problem for problem in problems.style if problem != "asks more than one question"]
     return failures, notes
 
