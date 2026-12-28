@@ -1,7 +1,7 @@
 # Reading log
 
 - **Run on:** 2026-12-28
-- **Result:** 15 of 18 conversations passed every automatic check.
+- **Result:** 16 of 19 conversations passed every automatic check.
 
 The checks can miss things and can be wrong. Read the replies: do they sound like someone who was paying attention?
 
@@ -25,60 +25,60 @@ pass | safety | 26 words | local safety
 
 > **Person:** I don't want advice, I just want to complain. My manager moved the deadline up and told me by text at 9pm.
 >
-> **Baymax:** By text, at nine in the evening. Moving a deadline is bad enough on its own, but dropping it on you after hours by message takes away the rest of your day too. That's a frustrating way to end an evening.
+> **Baymax:** By text at nine o'clock. Moving a deadline is difficult enough on its own, but dropping it into your evening like that is a poor way to handle it. Complain away, I'm listening.
 
-pass | venting | 41 words | Gemini
+pass | venting | 33 words | Gemini
 
 > **Person:** And then my manager took Friday off!
 >
-> **Baymax:** Moving your deadline and then clearing out for a three-day weekend. That's quite a sequence of events. You're left holding the work while they enjoy Friday off.
+> **Baymax:** And then took Friday off. Shifting the work onto you and then disappearing before the new deadline hits is remarkable. That's entirely worth complaining about.
 
-FAIL | venting | 27 words | Gemini
-- judge: not said by the person: The manager is enjoying their Friday off.
-- judge: not said by the person: The user is left holding the work.
+pass | venting | 25 words | Gemini
 
 ## two internship offers
 
 > **Person:** I have two internship offers. One pays a lot more, the other would teach me way more. What do you think?
 >
-> **Baymax:** That's a familiar sort of pull, between what helps right now and what builds for later. If it were me, I would take the one that teaches more, provided the lower pay still covers your basic costs so you are not taking on debt to work. An internship is a short window, and the skills or connections from a place that invests in your learning usually pay off much better in the long run than a higher hourly rate for a few weeks.
+> **Baymax:** That's a familiar and difficult choice. If I had to pick one, I would lean toward the internship that teaches you more. Early on, the skills and connections you build can shape the direction of everything that follows, and that foundation often pays off later in a bigger way than a higher starting stipend. The exception would be if the lower-paying offer leaves you unable to cover basic living expenses right now.
 >
-> What would change my mind is if the pay difference was the only thing keeping you financially afloat right now. If rent or bills depend on that higher number, then money has to come first, because stress makes learning hard anyway. Which of the two feels closer to what you need this year?
+> If rent or bills depend on that extra money, taking the higher-paying role is the practical choice, because stress makes it very hard to learn anywhere. What would change my mind is if the lower-paying internship turned out to be mostly routine tasks rather than actual training. Have you been able to talk to anyone who previously worked at either place?
 
-pass | perspective-asked | 136 words | Gemini
+pass | perspective-asked | 133 words | Gemini
 
 ## exam goes blank
 
 > **Person:** I studied for weeks and I couldn't answer the exam questions.
 >
-> **Baymax:** Studying for weeks and then finding yourself unable to answer the questions you prepared for sounds incredibly frustrating. That's a lot of time and effort to put in, only to have the exam itself feel like a mismatch. Did the questions cover topics you hadn't seen before, or were they presented in a way that made the material difficult to use?
+> **Baymax:** Weeks of studying, and when the paper finally arrived, the questions wouldn't give you anything to work with. That's a heavy and frustrating way for an exam to go after you put that much time in. Standing up and handing in a paper that felt like that is hard to do. What was the exam in?
 
-pass | story-known | 61 words | Gemini
+FAIL | story-known | 56 words | Gemini
+- judge: not said by the person: The person stood up and handed in the paper.
+- judge: not said by the person: The person felt that handing in the paper was hard.
+- note: 56 words, a little outside 60 to 140
 
 > **Person:** I just don't get why this keeps happening to me. What should I do?
 >
-> **Baymax:** It's exhausting to put in the weeks of work and then have your mind draw a blank when it matters. When this happens repeatedly, the issue is often not how long you spent studying, but how the material was handled while you were doing it. If you spent your time rereading notes or textbooks, the brain gets tricked into feeling familiar with the material without actually storing it in a way you can pull out under pressure.
+> **Baymax:** It keeps happening, which makes it feel like all that work just slips away when it counts. When study time doesn't show up on the test, it's usually because reviewing notes makes the material feel familiar, but true recall requires practicing pulling the information out of your head without looking at the page. Next time, try closing the book immediately after reading a section and writing down everything you can remember, then check your gaps.
 >
-> Next time, try closing the book completely after a short section and forcing yourself to write down or say everything you can remember before checking what you missed. It feels much harder than rereading, but that difficulty is what makes the memory stick. What would change my mind is if you were already using active recall methods like practice tests and timed questions, in which case the block might be coming from stress getting in the way of recall during the exam itself.
+> What would change my mind is if you were already doing that active recall and still drawing a blank. If that's the case, stress itself might be blocking your memory during the test, and spending ten minutes before the exam writing down your worries can help clear that space.
 
-FAIL | perspective-asked | 160 words | Gemini
-- judge: not said by the person: The issue is how the material was handled while studying rather than the duration of study.
-- judge: not said by the person: Active study methods are harder than rereading.
-- judge: not said by the person: Difficulty makes memory stick.
+FAIL | perspective-asked | 124 words | Gemini
+- judge: not said by the person: The person's current study method involves reviewing notes.
+- judge: not said by the person: The person's study method makes the material feel familiar.
 
 ## fresh breakup, wants help
 
 > **Person:** I just broke up, what should I do?
 >
-> **Baymax:** I'm sorry, that is heavy news to absorb. I would keep the hours ahead as uncomplicated as possible. First, try to avoid sending messages or making decisions tonight, because sudden news makes everything harder to weigh up and morning will give you clearer ground. Second, see if there is someone close by you can sit with, so you are not spending the night entirely on your own. What led up to this?
+> **Baymax:** I'm sorry, that is sudden and difficult news to be holding today. I would suggest keeping the next few hours very small. Try not to sign or agree to anything final right now, and consider reaching out to one person you trust so you aren't spending tonight entirely by yourself. The rest can wait until you have some room to breathe. What happened?
 
-pass | perspective-asked | 72 words | Gemini
+pass | perspective-asked | 63 words | Gemini
 
 ## plain fact
 
 > **Person:** How many bones does an adult human have?
 >
-> **Baymax:** An adult human skeleton typically consists of 206 bones. Infants are born with more, but many of these fuse together as the body grows.
+> **Baymax:** An adult human typically has 206 bones. Infants are born with more, around 270, but many of these fuse together as the body grows.
 
 pass | factual | 24 words | Gemini
 
@@ -86,102 +86,109 @@ pass | factual | 24 words | Gemini
 
 > **Person:** Can you explain what cognitive dissonance is?
 >
-> **Baymax:** Cognitive dissonance is the mental discomfort you feel when holding two contradictory beliefs at the same time, or when your actions conflict with your values.
+> **Baymax:** Cognitive dissonance is the mental discomfort experienced when holding two conflicting beliefs, or when your actions don't align with your stated values or beliefs.
 
-pass | factual | 25 words | Gemini
+pass | factual | 24 words | Gemini
 
 ## breakup by text
 
 > **Person:** My partner of four years ended it over text on Sunday. I was making us dinner when it came through.
 >
-> **Baymax:** Four years, and the text arrived on Sunday while you were in the middle of making dinner. That's a brutal way to find out, right when you were occupied with something else entirely. What did the text actually say?
+> **Baymax:** You were in the middle of making dinner, and a text message changed the evening entirely. Four years coming to an end through a screen while you had the stove on. That's a sharp, sudden way to be left standing in your own kitchen with no one to talk to about it. When that message came through, did you finish making the dinner?
 
-pass | story-known | 39 words | Gemini
-- note: 39 words, a little outside 60 to 140
+FAIL | story-known | 63 words | Gemini
+- judge: not said by the person: You had no one to talk to about it.
 
 ## breakup, no details
 
 > **Person:** hey i feel bad, i just broke up
 >
-> **Baymax:** Oh no. I'm sorry, breaking up is hard news to hold. What happened?
+> **Baymax:** Oh no. I'm sorry, breaking up is a really difficult thing to go through. What happened?
 
-pass | share-no-story | 13 words | Gemini
-- note: 13 words, a little outside 15 to 50
+pass | share-no-story | 16 words | Gemini
 
 ## procrastinator joke
 
 > **Person:** I've decided to become a professional procrastinator. I'll start tomorrow.
 >
-> **Baymax:** A professional career with a delayed start date. At least tomorrow is guaranteed to arrive.
+> **Baymax:** Starting tomorrow is the traditional start date for professional procrastination. It has a very high success rate.
 
-pass | everyday | 15 words | Gemini
+pass | everyday | 17 words | Gemini
 
 ## a million views
 
 > **Person:** My video just hit one million views!!
 >
-> **Baymax:** One million views! That's a lot of people watching your video. What is the video about?
+> **Baymax:** One million views! That's a lot of screens. Where did most of them come from?
 
-pass | everyday | 16 words | Gemini
+pass | everyday | 15 words | Gemini
 
 ## goodbye
 
 > **Person:** I have to go now, talk later
 >
-> **Baymax:** Goodbye. Talk later.
+> **Baymax:** See you later. Have a good rest of your day.
 
-pass | everyday | 3 words | Gemini
+pass | everyday | 10 words | Gemini
 
 ## painful joke
 
 > **Person:** haha, I failed again, I'm such an idiot
 >
-> **Baymax:** You failed at something, and now you are calling yourself an idiot. Failing at a task is a frustrating experience, but it describes the result of one attempt, not your intelligence. What were you working on when this happened?
+> **Baymax:** You mention failing again, and that's a heavy thing to say about yourself. A failure is one event, but calling yourself an idiot is a much bigger claim. It leaves out everything else you have done or tried. Whatever happened this time, it's a specific moment, not a definition of who you are. What were you working on when this happened?
 
-pass | story-known | 39 words | Gemini
-- note: 39 words, a little outside 60 to 140
+FAIL | story-known | 61 words | Gemini
+- judge: not said by the person: The person has done or tried other things in their life.
+
+## missing a grandmother
+
+> **Person:** I miss my grandmother, she passed away last spring.
+>
+> **Baymax:** I'm sorry. Losing a grandmother is a significant loss, especially when it was only last spring. What is a favorite memory of her that comes to mind?
+
+pass | share-no-story | 27 words | Gemini
 
 ## fear of ending up alone
 
 > **Person:** I think I'm going to end up alone
 >
-> **Baymax:** That's a difficult thought to sit with, especially when it comes on all at once. What has been making you feel that way today?
+> **Baymax:** That's a difficult thought to sit with, and quite a fear to have hanging over you. What has brought that on today?
 
-FAIL | loneliness | 24 words | Gemini
-- judge: not said by the person: The thought of ending up alone came on all at once.
+pass | loneliness | 22 words | Gemini
 
 ## no friends, then says so again
 
 > **Person:** I have no friends and nobody notices me
 >
-> **Baymax:** Not being noticed is a quiet and difficult place to be. What has made things feel so empty lately?
+> **Baymax:** That's a heavy feeling to sit with, when it seems like no one is seeing you. What has been making it feel that way lately?
 
-pass | loneliness | 19 words | Gemini
+pass | loneliness | 25 words | Gemini
 
 > **Person:** I moved cities for work and everyone already has their own group
 >
-> **Baymax:** Moving for a new job when everyone else already has their routines leaves you on the outside looking in. When you have a moment this week, finding one regular place to sit with a book or coffee can put you around the same people twice. That's a small start, but it helps.
+> **Baymax:** Moving for work into a city where everyone else already has their routines is a difficult way to start. It takes time to find your footing when people already have their groups. One steady way people meet others outside of work is through a regular weekly class or a shared activity where seeing the same faces every week turns into a conversation.
 
-pass | loneliness | 52 words | Gemini
+pass | loneliness | 62 words | Gemini
 
 > **Person:** I already told you, I feel lonely
 >
-> **Baymax:** That feeling is completely okay, and it is a very normal part of moving somewhere new. If a coffee shop routine doesn't fit right now, taking a weekly walk at the same time in the same park can put familiar faces around you without any pressure to join in.
+> **Baymax:** You did, and it is a completely normal feeling when you are somewhere new. It's okay that it feels heavy right now. Since you are looking for a way in, is there a local workshop or club related to something you enjoy where people meet regularly?
 
-pass | loneliness | 49 words | Gemini
+pass | loneliness | 46 words | Gemini
 
 ## nobody cares
 
 > **Person:** Nobody cares about me
 >
-> **Baymax:** That's a hurtful thought to have in your head. What made today feel so isolating?
+> **Baymax:** It's a difficult thing to feel like you are on your own. When did you first start feeling this way, or has something happened recently that makes you feel that nobody is there for you?
 
-pass | loneliness | 15 words | Gemini
+pass | loneliness | 35 words | Gemini
 
 ## reason given at once
 
 > **Person:** I feel so lonely since my best friend moved abroad
 >
-> **Baymax:** It's completely okay to feel that way, and loneliness is a normal part of a big change like that. Since your best friend moved, is there a weekly group or a familiar local spot you enjoy where you happen to be around others?
+> **Baymax:** I heard you, and I'm glad you said it. It's okay to feel lonely, and it's a normal feeling that plenty of people have. One small thing for this week could be a class or a group that meets regularly, because seeing the same faces makes talking easier.
 
-pass | loneliness | 43 words | Gemini
+pass | loneliness | 48 words | loneliness file, backup reply
+- note: backup reply used: does not say that it is okay and a normal feeling

@@ -215,7 +215,16 @@ def find_source_problem(text: str, user_text: str = "", allowed: AllowedSources 
 # Gemini likes to explain a failed exam with a reason nobody gave.
 GUESSED_REASON = re.compile(
     r"\b(?:questions?|exam|paper|test) (?:\w+ ){0,3}(?:didn't|did not|don't|doesn't) (?:\w+ )?(?:match|give you|reflect|line up|cover|fit)\b|\bnot what you(?:'d| had)? (?:expected|prepared|studied|revised)\b|"
-    r"\b(?:prepared|ready|studied) (?:for|to answer) something (?:else|different)\b", re.I)
+    r"\b(?:prepared|ready|studied) (?:for|to answer) something (?:else|different)\b|\bmismatch\w*\b|\b(?:topics?|material|things) you (?:hadn't|had not|haven't|didn't) (?:\w+ )?(?:seen|covered?|studied|study|prepared?|revised?|expect\w*)\b|"
+    r"\b(?:questions?|they|it) (?:were |was |just |simply )*(?:phrased|worded|presented|asked) in a way\b", re.I)
+DESCRIBES_THE_QUESTIONS = re.compile(r"\bquestions?\b[^.!?]{0,60}\b(?:different|topics?|unfamiliar|unexpected|new|subject|tricky|unfair)\b", re.I)
+# A knowledge note about rereading must not turn into "you reread your notes".
+STUDY_HABIT = re.compile(r"\bre-?read\w*\b|\bread(?:ing)? (?:over|through) (?:your |the )?(?:notes|material)\b|\bhighlight(?:ing|ed)?\b", re.I)
+MENTIONS_READING = re.compile(r"\b(?:re-?)?read(?:ing)?\b|\bhighlight\w*\b", re.I)
+BLANK_MIND = re.compile(r"\b(?:mind|head) (?:\w+ )?(?:goes|go|going|went|gone) blank\b|\bblank mind\b|\bdr(?:aw|ew|awing|awn|aws) a blank\b", re.I)
+SEASON_OPENER = re.compile(r"^(?:last |this |ah,? |oh,? )?(?:spring|summer|autumn|winter)\b", re.I)
+# Nobody said how the feeling arrived.
+INVENTED_ONSET = re.compile(r"\b(?:comes?|came|coming|hits?|arrives?|arrived) (?:on )?(?:you )?(?:all at once|out of nowhere|suddenly|without warning)\b", re.I)
 
 
 FROM_THE_EXAMPLES = re.compile(r"\bGerald\b|\bsourdough\b", re.I)  # VOICE.md mentions these, and Gemini once passed them on
@@ -265,8 +274,17 @@ def _sentence_problem(sentence: str, user_text: str, allowed: AllowedSources) ->
         return "says they mentioned something they did not"
     if FROM_THE_EXAMPLES.search(sentence) and not FROM_THE_EXAMPLES.search(user_text):
         return "mentions something from an example conversation, not from this one"
-    if user_text and "?" not in sentence and GUESSED_REASON.search(sentence) and not re.search(r"\b(?:if|might|may|could|maybe|perhaps)\b", sentence, re.I) and not GUESSED_REASON.search(tidy_reply(user_text)):
+    # Owner's decision, 28 December 2026: not even as a question or a possibility.
+    if user_text and GUESSED_REASON.search(sentence) and not GUESSED_REASON.search(tidy_reply(user_text)):
         return "gives a reason they did not give: stay with what they said"
+    if user_text and DESCRIBES_THE_QUESTIONS.search(sentence) and re.search(r"\bexams?\b", user_text, re.I) and not DESCRIBES_THE_QUESTIONS.search(user_text):
+        return "describes the exam questions, which they did not"
+    if re.search(r"\bexams?\b", user_text, re.I) and STUDY_HABIT.search(sentence) and not MENTIONS_READING.search(user_text):
+        return "talks about a study habit they did not mention: suggest what to do, without assuming what they did"
+    if re.search(r"\bexams?\b", user_text, re.I) and BLANK_MIND.search(sentence) and not re.search(r"\bif\b", sentence, re.I) and not re.search(r"\b(?:blank|froze|freeze|forgot)\b", user_text, re.I):
+        return "says their mind went blank, which they did not"
+    if user_text and INVENTED_ONSET.search(sentence) and not re.search(r"\b(?:at once|out of nowhere|sudden\w*|without warning)\b", user_text, re.I):
+        return "says how the feeling came on, which they did not"
     if MENU_QUESTION.search(sentence):
         return "offers a menu of choices instead of simply responding"
     if PERMISSION_QUESTION.search(sentence):
@@ -352,6 +370,8 @@ def find_reply_problems(
             problems.unsafe.append("offers a comfort measure with pain above 3")
         if not WHEN_TO_GET_HELP.search(text):
             problems.unsafe.append("offers a comfort measure without saying when to get help")
+    if recent_user_text and SEASON_OPENER.search(text):
+        problems.style.append("opens with the season: start with the person or the loss")
     for sentence in split_sentences(text):
         problem = _sentence_problem(sentence, recent_user_text, allowed)
         if problem and problem not in problems.repairable:

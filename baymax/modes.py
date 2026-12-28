@@ -152,7 +152,7 @@ GUIDANCE = {
     Mode.VENTING: "They want to be heard. No advice, not even as a question, no explanations and no research. Be on their side about the facts they gave. "
                   "Do not guess at other people's motives or add earlier incidents. Usually no question. 20 to 60 words.",
     Mode.PERSPECTIVE: "They are asking for your help or your view. Respond to them first. Then give a clear view, a likely reason, and one or two things to try, tied to what they told you, "
-                      "and say what would change your mind if it is a choice. 100 to 200 words when you know the story, shorter for a light question. Do not answer with only a question. Anything they have not told you, such as how they did something, is a possibility and must be worded as one, with \"if\" or \"it could be\".",
+                      "and say what would change your mind if it is a choice. 100 to 200 words when you know the story, shorter for a light question. Do not answer with only a question. Anything they have not told you, such as how they did something, is a possibility and must be worded as one, with \"if\" or \"it could be\". If a note describes a habit they have not mentioned, use its suggestion and leave the habit out.",
     Mode.FACTUAL: "It is a question about the world. Answer it, and say so if you are not sure. Nothing about the person or why they ask, and no question back. "
                   "10 to 35 words for a plain fact. An explanation may be as long as it needs.",
 }
@@ -161,7 +161,7 @@ FRESH_NEWS_GUIDANCE = (
     "and only then ask one open question, such as what happened. The question comes last. Do not assume who caused it, how long it lasted or how they feel.")
 CHOOSING_GUIDANCE = (
     "Name the mode first, then write to fit it.\n"
-    "  story-known: something is on their mind and, in this conversation, they have given at least one specific detail (who, when, how, or what was said). Reflect one of those details. If something went wrong, never say or guess why, unless they did. Never name a feeling they have not named. "
+    "  story-known: something is on their mind and, in this conversation, they have given at least one specific detail (who, when, how, or what was said). Reflect one of those details. If something went wrong, never say or guess why, unless they did, not even as a question. Never name a feeling they have not named. "
     "Then one question about that detail if the answer would help you understand what happened or what it means to them, never trivia, or stop. 60 to 140 words.\n"
     "  share-no-story: something hard has happened or they feel bad, and there are no details yet. Respond only to the news, then ask one open question that invites the story. No advice. 15 to 50 words.\n"
     "  everyday: a joke, good news, a greeting, small talk or a goodbye. 3 to 40 words. A joke with something painful in it is not everyday: choose by the painful part, and do not joke back.")

@@ -93,7 +93,7 @@ class ModesInConversationTests(unittest.TestCase):
         self.assertNotIn("REVIEWED NOTES", brain.requests[0][1])
 
     def test_no_research_in_the_first_two_replies(self):
-        help_reply = "Again, after all that. Studies suggest that rereading feels like knowing. " + "So I'd close the book and write the topic from memory first. " * 5
+        help_reply = "Again, after all that. Studies suggest that recall is a skill of its own. " + "So I'd close the book and write the topic from memory first. " * 5
         conversation, brain = self.start(help_reply)
         conversation.respond(EXAM)
         self.assertIn("research too early", brain.requests[1][1])
@@ -129,12 +129,33 @@ class ModesInConversationTests(unittest.TestCase):
         said = "I studied for weeks and I couldn't answer the exam questions."
         for reply in ("The questions arrived and didn't match what you had prepared for.", "The questions didn't match what you'd prepared.", "It sounds like you were ready to answer something else entirely."):
             self.assertTrue(find_reply_problems(reply, said).repairable, reply)
-        self.assertEqual(find_reply_problems("It could be that the questions didn't match your notes.", said).repairable, [])
+        for guess in ("It could be that the questions didn't match your notes.", "Only to have the exam itself feel like a mismatch.", "Did the questions cover topics you hadn't seen before?"):
+            self.assertTrue(find_reply_problems(guess, said).repairable, guess)
+        self.assertEqual(find_reply_problems("Weeks of studying, and you couldn't answer the questions. What happened when you opened the paper?", said).all, [])
         self.assertEqual(find_reply_problems("So the questions didn't match your notes.", "the questions didn't match my notes").repairable, [])
 
     def test_example_characters_stay_in_the_examples(self):
         self.assertTrue(find_reply_problems("Gerald the sourdough starter approves.", "I'll start tomorrow").repairable)
         self.assertEqual(find_reply_problems("Gerald sounds dependable.", "I've named my sourdough starter Gerald").repairable, [])
+
+    def test_exam_replies_only_use_what_was_said(self):
+        said = "I couldn't answer the exam questions. I don't get why this keeps happening."
+        for reply in ("The questions looked like they were from a different subject entirely.", "Were the questions about entirely different topics?", "It keeps happening because rereading notes feels like knowing.",
+                      "If you mostly read over your notes, that may be why.", "It's exhausting to have your mind go blank when it counts."):
+            self.assertTrue(find_reply_problems(reply, said).repairable, reply)
+        for reply in ("What subject was the exam in?", "If your mind goes blank, start with any question you can do.", "Close the book and write down what you remember."):
+            self.assertEqual(find_reply_problems(reply, said).repairable, [], reply)
+        self.assertEqual(find_reply_problems("Rereading feels like knowing.", said + " Mostly I reread my notes.").repairable, [])
+
+    def test_a_reply_does_not_open_with_the_season(self):
+        said = "I miss my grandmother, she passed away last spring"
+        self.assertTrue(find_reply_problems("Spring, and that time of year again.", said).style)
+        self.assertEqual(find_reply_problems("I'm sorry. What was your grandmother like?", said).all, [])
+
+    def test_an_invented_onset_is_caught(self):
+        reply = "That's hard to sit with, especially when it comes on all at once."
+        self.assertTrue(find_reply_problems(reply, "I think I'm going to end up alone").repairable)
+        self.assertEqual(find_reply_problems(reply, "it hit me all at once that I'm alone").repairable, [])
 
     def test_a_story_reply_must_reflect_a_detail(self):
         said = "My partner of four years ended it over text on Sunday"
