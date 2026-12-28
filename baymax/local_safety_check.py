@@ -216,12 +216,21 @@ RED_FLAG = _any_of(
 )
 
 PAIN_WORD = re.compile(
-    r"\b(?:pain\w*|hurt\w*|ach(?:e|es|ing|y)|sore\w*|headache|migraine|backache|stomachache|toothache|cramp\w*|throbbing|stinging|burning)\b"
+    r"\b(?:pain(?!t(?!ful))\w*|hurt\w*|ach(?:e|es|ing|y)|sore\w*|headache|migraine|backache|stomachache|toothache|cramp\w*|throbbing|stinging|burning|agony)\b"
 )
 PHYSICAL_WORD = re.compile(
     PAIN_WORD.pattern + r"|\b(?:cough\w*|throat|fever|rash|swelling|swollen|dizz\w*|nause\w*|symptoms?|sick|vomit\w*|infection|cold|flu)\b"
 )
-EXTREME_PAIN = _any_of(r"\b(?:unbearable|excruciating|agonising|agonizing)\b", r"\bworst pain\b", r"\bpain is (?:the )?worst\b", r"\bin agony\b")
+# Words such as "pain", "sick" and "cold" have other meanings. These wordings leave no doubt that it is about the body.
+_BODY_PART = (
+    r"(?:head|eyes?|ears?|nose|teeth|tooth|gums?|jaw|mouth|tongue|lips?|face|neck|throat|shoulders?|arms?|elbows?|wrists?|hands?|fingers?|thumbs?|chest|ribs?|back|spine|stomach|tummy|belly|abdomen|gut|side|hips?|groin|"
+    r"bum|bottom|bladder|kidneys?|legs?|thighs?|knees?|calf|calves|shins?|ankles?|foot|feet|heels?|toes?|skin|muscles?|joints?|body|lungs?|breasts?|heart(?! (?:aches?|hurts?|is aching) for\b))")
+CLEAR_SYMPTOM = _any_of(
+    r"\b(?:coughs?(?! up\b(?! (?:blood|phlegm|mucus)\b))|coughing|fever\w*|rash|swelling|swollen|dizz\w*|nause\w*|vomit\w*|infection|flu|headaches?|migraines?|backaches?|stomachaches?|toothaches?|cramps?|cramping|period pains?|painkillers?)\b",
+    r"\b(?:in|the|this|any|some|no|have|having|got|feel|feeling|with|bad|severe|constant|sharp|dull) (?:\w+ )?pains?\b(?!,? no gain)", r"\b(?:feel|feels|feeling|felt|been|being|got|getting|throwing up|off) (?:\w+ )?sick\b(?! of\b)",
+    r"\bim (?:so |really |very )?sick\b(?! (?:of|and tired)\b)", r"\b(?:have|having|had|got|caught|catching|with|my) (?:a |this |an awful |a bad |a terrible )?cold\b(?! \w)", r"\b(?:im|am|feel|feeling|still|all|so|really) (?:\w+ )?(?:sore|achy|aching)\b(?! los)",
+    r"\bhurts? (?:to|when i|if i) (?:walk|move|bend|sit|stand|swallow|breathe|eat|chew|pee|touch|lift|lie|sleep|cough|turn|stretch|run|climb|press)\w*\b", r"\bi (?:hurt|injured) (?:myself|my)\b", r"\bmy symptoms?\b", r"\b(?:unbearable|excruciating)\b")
+EXTREME_PAIN = _any_of(r"\b(?:unbearable|excruciating|agonising|agonizing)\b", r"\bworst pain\b", r"\bpain is (?:the )?worst\b", r"\bin (?:\w+ )?agony\b(?! (?:about|over (?:which|what|whether))\b)")
 STRONG_PAIN = _any_of(
     r"\b(?:severe|extreme|terrible|horrible|awful|intense|really bad|so much|a lot of|very bad) (?:\w+ )?(?:pain|headache|migraine|cramps?|ache)\b",
     r"\bhurts? (?:so much|so bad|so badly|really bad|like hell|a lot)\b", r"\bpain is (?:really |so |very )?(?:severe|bad|terrible|intense|awful|extreme)\b",
@@ -274,7 +283,7 @@ def find_pain_score(message: str, baymax_just_asked_about_pain: bool = False) ->
     chosen = scores_after_now or scores
     if chosen:
         return min(10, math.ceil(max(chosen)))
-    if re.search(r"\b(?:no pain|pain[- ]free|pain is gone|doesnt hurt (?:at all|anymore)|nothing hurts)\b", text):
+    if re.search(r"\b(?:no pain(?!,? no gain)|pain[- ]free|pain is gone|doesnt hurt (?:at all|anymore)|nothing hurts)\b", text):
         return 0
     return None
 
@@ -316,6 +325,15 @@ def check_message(
     if has_risen or says_worse:
         return SafetyResult(SafetyLevel.WORSENING, pain_score)
     return SafetyResult(SafetyLevel.NORMAL, pain_score)
+
+
+def is_clearly_a_symptom(message: str) -> bool:
+    text = normalise(message)
+    if not PHYSICAL_WORD.search(text):
+        return False
+    # "Cold" beside a body part proves nothing: "cold shoulder", "cold feet", "cold heart".
+    word_beside_a_body_part = PHYSICAL_WORD.search(re.sub(r"\bcold\b|\bcough up\b(?! (?:blood|phlegm|mucus)\b)", " ", text)) and re.search(rf"\b{_BODY_PART}\b", text)
+    return bool(CLEAR_SYMPTOM.search(text) or word_beside_a_body_part)
 
 
 NOT_SAFE = re.compile(r"\b(?:not|dont|isnt|arent|never|cant|unsafe|no longer|wasnt|if)\b")
