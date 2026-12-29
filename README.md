@@ -35,7 +35,7 @@ Type `/help` for your help contacts and `/quit` to leave. Add `--show-source` to
 
 Messages go to Google Gemini unless the local safety check handles them, and people may review free-tier content. Leave out names and private details.
 
-Memory is off until you type `/memory on`. Then type `remember this` to save the last thing you said, or `remember that ...`. `/memory` shows what is saved and every command. Saving happens on this computer; matching facts are sent to Gemini with later messages.
+Memory is off until you type `/memory on`. Then type `remember this` to save the last thing you said, or `remember that ...`. `ask me about my interview on Friday` or `check in with me tomorrow` makes Baymax ask once, when you next open him from that day. You can also ask in your own words. Look for `[Saved: ...]`: without that line, nothing was saved. `/memory` shows what is saved and every command. Saving happens on this computer; matching facts are sent to Gemini with later messages.
 
 ## Test
 

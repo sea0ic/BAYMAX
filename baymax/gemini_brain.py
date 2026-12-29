@@ -6,6 +6,7 @@ from pathlib import Path
 
 from baymax.character import example_replies, load_character
 from baymax.modes import MODES_GEMINI_CHOOSES, Mode
+from baymax.remember_intent import INSTRUCTION as REQUEST_INSTRUCTION, SCHEMA as REQUEST_SCHEMA, RememberIntent, read_intent
 from baymax.settings import Settings
 
 # Who Baymax is and how he speaks come from baymax/soul/. The rules that always apply come last.
@@ -61,6 +62,7 @@ class BrainReply:
     text: str
     danger: str = "none"
     mode: Mode = Mode.EVERYDAY
+    request: RememberIntent | None = None  # what Gemini thinks they want remembered. remember_intent.py decides
 
 
 def read_labelled_reply(response_text: str | None, allowed_modes: tuple[Mode, ...] = MODES_GEMINI_CHOOSES) -> BrainReply | None:
@@ -73,7 +75,7 @@ def read_labelled_reply(response_text: str | None, allowed_modes: tuple[Mode, ..
     if danger not in DANGER_LABELS or (danger == "none" and not text):
         return None
     mode = answer.get("mode")
-    return BrainReply(text, danger, Mode(mode) if mode in allowed_modes else Mode.EVERYDAY if Mode.EVERYDAY in allowed_modes else allowed_modes[0])
+    return BrainReply(text, danger, Mode(mode) if mode in allowed_modes else Mode.EVERYDAY if Mode.EVERYDAY in allowed_modes else allowed_modes[0], read_intent(answer.get("request")))
 
 
 def read_json(response_text: str | None) -> dict | None:
@@ -107,15 +109,15 @@ class GeminiBrain:
         self._connect()
         from google.genai import types
 
-        instruction = SYSTEM_PROMPT + LABEL_INSTRUCTION + (f"\nFOR THIS REPLY\n{guidance}\n" if guidance else "")
+        instruction = SYSTEM_PROMPT + LABEL_INSTRUCTION + REQUEST_INSTRUCTION + (f"\nFOR THIS REPLY\n{guidance}\n" if guidance else "")
         contents = [types.Content(role=speaker, parts=[types.Part(text=text)]) for speaker, text in history]
         config = types.GenerateContentConfig(system_instruction=instruction, max_output_tokens=LONGEST_ANSWER_IN_TOKENS,
             response_mime_type="application/json",
             response_schema={
-                "type": "OBJECT", "required": ["danger", "thinking", "mode", "reply"],
-                "propertyOrdering": ["danger", "thinking", "mode", "reply"],
+                "type": "OBJECT", "required": ["danger", "thinking", "mode", "request", "reply"],
+                "propertyOrdering": ["danger", "thinking", "mode", "request", "reply"],
                 "properties": {"danger": {"type": "STRING", "enum": list(DANGER_LABELS)}, "thinking": {"type": "STRING"},
-                               "mode": {"type": "STRING", "enum": [str(mode) for mode in allowed_modes]}, "reply": {"type": "STRING"}},
+                               "mode": {"type": "STRING", "enum": [str(mode) for mode in allowed_modes]}, "request": REQUEST_SCHEMA, "reply": {"type": "STRING"}},
             })
         return self._first_usable_answer(contents, config, lambda text: read_labelled_reply(text, allowed_modes))
 

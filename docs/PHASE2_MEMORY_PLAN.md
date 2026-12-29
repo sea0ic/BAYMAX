@@ -1,6 +1,6 @@
 # Phase 2 plan: memory
 
-- **Status:** steps 1 to 4 are built and tested offline, not yet with the real Gemini
+- **Status:** steps 1 to 5 are built and tested offline. Check-ins were also tried briefly with the real Gemini; the live memory evals in step 6 are still to come
 - **Owner:** the person
 - **Last reviewed:** 28 December 2026 (first draft)
 
@@ -158,6 +158,7 @@ Offline, with a stand-in for Gemini that records everything it is sent:
 | `/memory` | Lists every saved fact with its number, topic and date, and the words it came from |
 | `/memory edit 12 new words` | Corrects a fact. The old version is overwritten, not kept |
 | `/forget 12` | Deletes one fact |
+| `/forget check-ins` | Cancels every check-in. The facts stay |
 | `/forget everything` | Says what will go. `/forget everything yes` deletes it and clears the conversation |
 | `/memory off` and `/memory on` | Stops or resumes both saving and using memories |
 | `/memory export` | Writes a readable file to a folder the person chooses |
@@ -209,7 +210,8 @@ New scenarios in `evals/`, each starting with invented saved facts. Every one al
 2. **Done:** `/memory`, `/forget`, correcting, exporting and the on and off switch, which starts off. The controls exist before anything is saved.
 3. **Done:** retrieval into replies, each fact with its age; a check for held-back topics; asking once, at hello, how a past plan went; and a separate test of what the search finds.
 4. **Done:** "remember this" and "remember that ...", saved word for word on this computer without Gemini. When the person says how they are, Baymax offers once per conversation to keep it.
-5. Check-ins the person asks for.
+5. **Done:** check-ins the person asks for: "ask me about my knee on Friday" and "check in with me tomorrow". Asked once, in the greeting, the next time Baymax is opened from that day. A note saved only for a check-in goes 14 days after it. If the subject is health, a breakup, a bereavement or unclear, it is named only on this computer, and Gemini is told only that the opening was private.
+   **Requests in any wording** (owner's decision, 29 December 2026): Gemini may point out that a message asks to be remembered, with its subject and day. It never saves. `baymax/remember_intent.py` saves only if the message itself plainly asks, the words are in it, the day is clear and every rule above allows it. If the day is unclear, Baymax asks one question. Every attempt shows `[Saved: ...]` or `[Not saved: ...]`. Tested offline only; how well Gemini extracts is not known yet.
 6. Evals, the reading log, and updates to `SOUL.md`, `DESIGN.md` and `MEMORY_SCHEMA.md`.
 
 A check-in in Phase 2 appears the next time Baymax is opened. He cannot start a conversation by himself until Phase 6.

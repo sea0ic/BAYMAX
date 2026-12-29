@@ -116,6 +116,31 @@
 - **Approach:** "remember this" saves the person's own words, without Gemini, so nothing can be invented. The offer appears beside the reply, not in it, because a "yes" to two questions would be unclear.
 - **Kept strict:** breakups, bereavement and crisis.
 
+### 15. Memory, step 5: check-ins
+
+- **Problem:** Baymax cannot start a conversation, and a check-in may be about something painful.
+- **Approach:** read the request on this computer, and ask in the greeting, which is also written here. An unclear day is asked about, never guessed.
+- **Easy to miss:** the opening used to go to Gemini along with the first replies. For a protected subject it now says only that the opening was private.
+- **Also easy to miss:** "worse" after a check-in about a knee names no symptom, so safety stays available for the first three messages, and a number after a check-in about pain counts as a pain score.
+- **After a crisis:** only the day is kept, never the subject.
+- **First live try** (29 December 2026): natural in five short conversations. "Worse than before", about a knee, was not followed by a question about symptoms.
+
+### 16. He said he remembered, and nothing was saved
+
+- **Problem** (reported by the owner, 29 December 2026): they asked Baymax to remember an interview. He never asked about it, but said he remembered. The memory file held nothing.
+- **Cause:** "remember about my interview" did not fit the wording the commands knew, so it went to Gemini as ordinary talk. `SOUL.md` forbids promising to remember, but nothing checked it.
+- **Fix:** more wordings are understood, and "remember about..." now means "ask me about it", next time if no day is given. After saving, he says whether he will ask. A reply that claims or promises to remember is sent back, and the sentence is removed if it stays.
+- **Lesson:** the step 8 lesson again. A promise the program cannot keep needs a check in code, not only an instruction.
+
+### 17. Requests to remember, in any wording
+
+- **Problem:** step 16 added more sentence patterns, but "Tomorrow I have a second round so remember to ask me again" was still missed. Patterns for whole sentences never finish.
+- **Owner's decision** (29 December 2026): Gemini may extract the request. Only this computer may save.
+- **Approach:** Gemini names the subject and the day. The code then looks for a plain request in the message, finds those exact words in it, works out the day itself, and applies the usual rules. Doubt means not saved, and the person sees why.
+- **Easy to miss:** "I don't like jazz" contains "like jazz". Words copied exactly can still reverse the meaning, so a "not" just before them stops the save.
+- **The cost:** an unusual way of asking may still get `[Not saved: ...]`. That is annoying, but it is honest.
+- **Not known yet:** how well Gemini extracts. The tests use a stand-in.
+
 ### The idea behind the memory plan
 
 The plan is in [PHASE2_MEMORY_PLAN.md](../docs/PHASE2_MEMORY_PLAN.md). It uses the main lesson from step 8: a protected fact is never sent to Gemini, instead of being sent with a request not to mention it. The parts and the flow are drawn in [MEMORY_FLOW.md](MEMORY_FLOW.md).

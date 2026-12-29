@@ -73,6 +73,8 @@ def main() -> None:
         say(reply.text)
         for note in reply.saved_notes:
             print(f"        [Your saved note, not sent to Gemini: {note}]")
+        if reply.memory_line:
+            print(f"        {reply.memory_line}")
         if reply.offer_to_remember:
             print("        [Type \"remember this\" and I'll keep what you just said for 14 days, so I can ask about it if you bring it up again.]")
         if reply.show_help_details:

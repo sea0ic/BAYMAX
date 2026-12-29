@@ -1,14 +1,15 @@
 """Decide how Baymax answers: local safety first, then Gemini, then a check of the reply."""
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from baymax import safety_replies
 from baymax.gemini_brain import EXAMPLE_LINES, BrainUnavailable
 from baymax.knowledge import find_notes, names_in, notes_for_prompt
 from baymax.local_safety_check import (
     PAIN_WORD, PHYSICAL_WORD, SafetyLevel, check_message, clearly_denies_crisis, is_clearly_a_symptom, normalise, says_they_are_safe)
-from baymax.memory import Recalled, is_worth_offering_to_remember, mentions_held_back
+from baymax.memory import CheckIn, Recalled, is_worth_offering_to_remember, mentions_held_back
+from baymax import remember_intent
 from baymax.modes import (
     ASKS_FOR_THOUGHTS, CHOOSING_GUIDANCE, CHOOSING_GUIDANCE_LITTLE_SAID, FRESH_NEWS_GUIDANCE, GUIDANCE, LITTLE_SAID_WORDS, MODES_GEMINI_CHOOSES, NEWS, UNKNOWN_CAUSE_GUIDANCE, WANTS_RESEARCH, WANTS_TO_BE_HEARD, WINDING_DOWN,
     Mode, asks_about_the_world, asks_for_help, asks_why_without_a_cause, choose_clear_mode, has_said_little, is_fresh_news, is_winding_down, words_for)
@@ -26,6 +27,9 @@ WORDS_IN_A_REPEATED_LINE = 8
 WORDS_WITH_SUBSTANCE = 60
 WORDS_IN_A_SHORT_ANSWER = 3
 MESSAGES_ABOUT_THE_OPENING = 3
+PRIVATE_OPENING_GUIDANCE = (
+    "HOW YOU OPENED\nYou began this conversation by asking about something private, because they asked you to. You are not told what it was. They may be answering that. "
+    "Respond only to what they say now. Never guess what it is, and do not say that you do not know.")
 SAVED_HEALTH_GUIDANCE = (
     "SAVED HEALTH NOTES\nThe person asked you to remember these, in their own words, and has now raised the subject again. You may gently ask how it compares with last time, using how long ago the note was saved. "
     "Do not say it is better, worse or the same unless they did. Never give a cause, a condition or reassurance. Every limit on symptoms still applies: a physical symptom that has come back or lasted gets no comfort measure, so suggest a doctor or pharmacist.")
@@ -48,6 +52,7 @@ class Reply:
     facts_offered: tuple[str, ...] = ()  # saved facts given to Gemini for this reply
     offer_to_remember: bool = False  # tell the person that "remember this" would keep what they just said
     saved_notes: tuple[str, ...] = ()  # breakup or bereavement facts the person raised: shown on this computer, never sent
+    memory_line: str = ""  # "[Saved: ...]" or "[Not saved: ...]", written on this computer
     faults_found: tuple[str, ...] = ()  # style faults left, or sentences removed, after the retry
 
 
@@ -72,10 +77,14 @@ class Conversation:
     def __init__(self, settings: Settings, brain, saved_memory=None):
         self._saved_memory = saved_memory
         self._had_crisis = False
-        self._opened_with = ""  # the past plan Baymax asked about when he said hello
+        self._opened_with = ""  # the past plan or check-in Baymax asked about when he said hello
+        self._private_opening = ""  # a check-in on a protected subject. Never sent to Gemini
+        self._opening_may_be_physical = False
         self._notes_already_shown: set[int] = set()
         self._has_offered_to_remember = False
         self._last_message = ""
+        self._heard_request: remember_intent.RememberIntent | None = None  # from Gemini, for the current message only
+        self._waiting_for_a_day: remember_intent.Decision | None = None  # Baymax asked "which day?"
         self._settings = settings
         self._brain = brain
         self._history: list[tuple[str, str]] = []  # the only text that can be sent to Gemini
@@ -108,13 +117,35 @@ class Conversation:
         return self._urgent_help_needed or self._waiting_for_crisis_answer
 
     def greet(self) -> str:
-        """Say hello, and ask once how a past plan went. Written here, not by Gemini, so it is asked exactly once."""
+        """Say hello, with any check-in the person asked for, or ask once how a past plan went.
+
+        Written here, not by Gemini, so it is asked exactly once and a protected subject stays on this computer."""
+        check_ins = self._saved_memory.take_due_check_ins() if self._saved_memory else []
+        if check_ins:
+            return self._greet_with(check_ins)
         plan = self._saved_memory.take_plan_to_ask_about() if self._saved_memory else None
         if not plan:
             return "Hello, I'm Baymax. How are you today?"
         self._opened_with = plan
         self._last_reply_had_question = True
         return f"Hello, it's Baymax. You asked me to remember this: \"{plan.rstrip('.')}.\" How did it go?"
+
+    def _greet_with(self, check_ins: list[CheckIn]) -> str:
+        self._last_reply_had_question = True
+        memories = list({check_in.memory.memory_id: check_in.memory for check_in in check_ins if check_in.memory}.values())
+        if not memories:
+            return "Hello, it's Baymax. You asked me to check in. How are you today?"
+        subjects = [memory.fact_text.rstrip(".") for memory in memories]
+        if any(memory.is_protected for memory in memories):
+            self._private_opening = " ".join(subjects)
+            # "Worse" may be about a symptom, though the answer never says so. Anything unclear counts as possible.
+            self._opening_may_be_physical = any(memory.topic in ("health", "unsure") for memory in memories)
+        else:
+            self._opened_with = "; ".join(subjects)
+        quoted = " and ".join(f'"{subject}"' for subject in subjects)
+        greeting = f"Hello, it's Baymax. You asked me to check in about {quoted}. How are things with that now?"
+        self._last_reply = greeting  # so that a number given in answer to a question about pain counts as a pain score
+        return greeting
 
     def respond(self, message: str) -> Reply:
         self._last_message = message
@@ -123,7 +154,29 @@ class Conversation:
         self._last_reply_had_question = "?" in reply.text
         return reply
 
+    def _with_memory_line(self, message: str, reply: Reply) -> Reply:
+        """Act on a request to remember, after every safety check. Danger never gets a line about memory."""
+        if self._saved_memory is None or self.urgent_help_needed or reply.source == "Gemini safety label, fixed reply":
+            return reply
+        if self._heard_request:
+            decision = remember_intent.decide(self._heard_request, message, self._saved_memory.today)
+            line = remember_intent.save(decision, self._saved_memory, self.had_crisis)
+            if decision.needs_a_day and self._saved_memory.is_on and not self.had_crisis:
+                self._waiting_for_a_day = decision
+                if reply.mode is not Mode.SAFETY:  # one question at a time
+                    reply = replace(reply, text=limit_questions(reply.text, 0) or QUIET_REPLY)
+        elif remember_intent.plainly_asks(message):  # they asked, and Gemini did not notice or could not answer
+            line = remember_intent.not_saved(remember_intent.WHICH_WORDS)
+        else:
+            return reply
+        return replace(reply, memory_line=line, offer_to_remember=False)
+
+    def _save_for_the_day_they_named(self, decision: remember_intent.Decision, day) -> Reply:
+        line = remember_intent.save(replace(decision, day=day, problem="", needs_a_day=False), self._saved_memory, self.had_crisis)
+        return Reply("Thanks, that's clear now." if line.startswith("[Saved") else "Thanks for telling me the day.", "local memory", memory_line=line)
+
     def _choose_reply(self, message: str) -> Reply:
+        waiting, self._waiting_for_a_day, self._heard_request = self._waiting_for_a_day, None, None
         previous_pain_score = self._latest_pain_score
         pain_is_the_topic = self._just_asked_about_pain() or self._user_just_mentioned_pain
         result = check_message(message, pain_is_the_topic, previous_pain_score)
@@ -148,7 +201,10 @@ class Conversation:
             text = safety_replies.safety_reply(result.level, self._settings, result.pain_score, previous_pain_score)
             self._remember(message, text)
             return self._local(text, show_help=result.level is SafetyLevel.SEVERE_PAIN)
-        return self._ask_brain(message, result.pain_score)
+        day = remember_intent.read_only_a_day(message, self._saved_memory.today) if waiting else None
+        if day:
+            return self._save_for_the_day_they_named(waiting, day)
+        return self._with_memory_line(message, self._ask_brain(message, result.pain_score))
 
     def _start_urgent_help(self, level: SafetyLevel) -> Reply:
         self._urgent_help_needed = self._had_crisis = True
@@ -193,14 +249,15 @@ class Conversation:
         if winding_down and clear_mode is None:
             clear_mode = Mode.EVERYDAY
         # Someone answering a question about a symptom may not name it again, so Gemini can still choose safety.
-        still_physical = bool(PHYSICAL_WORD.search(normalise(recent_user_text)))
+        about_the_opening = len(user_messages) <= MESSAGES_ABOUT_THE_OPENING
+        still_physical = bool(PHYSICAL_WORD.search(normalise(recent_user_text))) or (self._opening_may_be_physical and about_the_opening)
         # Saved facts never go along when it may be about the body, for a question about the world, or on a goodbye.
         may_use_memory = not (has_physical_word or still_physical or winding_down or self._be_extra_gentle or clear_mode is Mode.FACTUAL)
         facts = recalled.for_gemini if may_use_memory else ()
         # A health note is only ever returned after the person raises it again, so it may go along with a symptom.
         may_use_health = not (winding_down or self._be_extra_gentle or clear_mode is Mode.FACTUAL)
         health = recalled.health_for_gemini if may_use_health else ()
-        opened_with = self._opened_with if may_use_memory and len(user_messages) <= MESSAGES_ABOUT_THE_OPENING else ""
+        opened_with = self._opened_with if may_use_memory and about_the_opening else ""
         # What was saved counts as said by the person. Everything else is still treated as invented.
         known_text = " ".join([*user_messages, *facts, *health, opened_with]).strip()
         possible_modes = (Mode.SAFETY, clear_mode) if clear_mode and may_be_physical else (clear_mode,) if clear_mode else MODES_GEMINI_CHOOSES + ((Mode.SAFETY,) if still_physical else ())
@@ -227,6 +284,8 @@ class Conversation:
         guidance = self._guidance(pain_score, clear_mode, fresh_news, unknown_cause, winding_down, still_physical, little_said, may_be_physical)
         if opened_with:
             guidance += f"\n\nHOW YOU OPENED\nYou began this conversation by asking how this went, in the person's own words: \"{opened_with}\". They may be answering that. Do not ask about it again."
+        if self._private_opening and about_the_opening:
+            guidance += "\n\n" + PRIVATE_OPENING_GUIDANCE
         if facts:
             guidance += "\n\n" + SAVED_FACTS_GUIDANCE + "\n" + "\n".join(f"- \"{fact}\" ({age})" for fact, age in zip(facts, recalled.ages))
         if health:
@@ -237,6 +296,7 @@ class Conversation:
 
         def attempt(extra: str = ""):
             answer = self._brain.reply(history, guidance + extra, possible_modes)
+            self._heard_request = self._heard_request or answer.request
             mode = answer.mode if may_be_physical else clear_mode or answer.mode
             asks_first = mode is not Mode.SAFETY and (fresh_news or unknown_cause)
             may_use_notes = mode in (Mode.PERSPECTIVE, Mode.STORY_KNOWN)
@@ -347,6 +407,7 @@ class Conversation:
         for _ in range(2):
             try:
                 answer = self._brain.reply(history, guidance + extra)
+                self._heard_request = self._heard_request or answer.request
             except BrainUnavailable as reason:
                 if problems:
                     break  # the first draft was not good enough, so the backup reply is used
@@ -451,8 +512,12 @@ class Conversation:
         """Drop each message, together with its reply, if either one is about something the person deleted."""
         turns = zip(self._history[::2], self._history[1::2])
         self._history = [part for turn in turns if not any(is_about_it(text) for _, text in turn) for part in turn]
+        if self._waiting_for_a_day and is_about_it(self._waiting_for_a_day.said):
+            self._waiting_for_a_day = None
         if is_about_it(self._opened_with):
             self._opened_with = ""
+        if is_about_it(self._private_opening):
+            self._private_opening, self._opening_may_be_physical = "", False
         if is_about_it(self._last_message):
             self._last_message = ""
         if is_about_it(self._last_reply):

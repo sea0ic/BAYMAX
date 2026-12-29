@@ -188,7 +188,7 @@ def find_source_problem(text: str, user_text: str = "", allowed: AllowedSources 
     """Catch invented quotations, credits, studies and figures. Names the person used are fine."""
     user_text = tidy_reply(user_text).lower()
     for quotation in re.findall(r'"([^"]+)"', text):
-        introduces_words_to_say = re.search(r"\b(?:say|like|such as|as|tell \w+|write|ask|sentence|line)\W*$", text[:text.index(quotation) - 1], re.I)
+        introduces_words_to_say = re.search(r"\b(?:say|like|such as|as|tell \w+|write|type|typing|ask|sentence|line)\W*$", text[:text.index(quotation) - 1], re.I)
         if len(quotation.split()) >= 5 and quotation.lower().strip(" .,?") not in user_text and not introduces_words_to_say:
             return "quotes a passage"
     if VAGUE_CREDIT.search(text):
@@ -263,6 +263,11 @@ SEASON_OPENER = re.compile(r"^(?:last |this |ah,? |oh,? )?(?:spring|summer|autum
 INVENTED_ONSET = re.compile(r"\b(?:comes?|came|coming|hits?|arrives?|arrived) (?:on )?(?:you )?(?:all at once|out of nowhere|suddenly|without warning)\b", re.I)
 
 
+# Gemini cannot save, remind or start a conversation. Saying so would let someone rely on it.
+PROMISES_TO_REMEMBER = re.compile(
+    r"\bi(?:'ll| will|'m going to| am going to) (?:\w+ )?(?:remember|remind you|keep (?:that|this|it|your \w+) in mind|make a note|note (?:that|this|it)|save (?:that|this|it)|check (?:back )?in (?:with|on) you|"
+    r"ask you (?:about|how|again|tomorrow|later|next)|be sure to ask)\b|\bi (?:won't|will not) forget\b|\bi(?:'ve| have) (?:\w+ )?(?:saved|noted|stored|remembered|made a note)\b|"
+    r"\bi(?:'ve| have)(?: got)? (?:[\w']+ ){1,6}(?:saved|stored|noted|on record|in (?:my )?memory|in mind)\b|\bi(?: do| still| definitely| certainly)* remember(?! being| when i)\b|\b(?:it|that|this|your \w+)(?:'s| is) (?:saved|noted|in my memory)\b", re.I)
 FROM_THE_EXAMPLES = re.compile(r"\bGerald\b|\bsourdough\b", re.I)  # VOICE.md mentions these, and Gemini once passed them on
 
 
@@ -334,6 +339,8 @@ def _sentence_problem(sentence: str, user_text: str, allowed: AllowedSources, mo
         return "mentions a body part or symptom they did not mention"
     if user_text and claims_they_mentioned(sentence, user_text):
         return "says they mentioned something they did not"
+    if PROMISES_TO_REMEMBER.search(sentence.replace("\u2019", "'")):
+        return "claims or promises to remember, remind or ask later, which you cannot know: the app shows by itself whether something was saved, so leave that out"
     if FROM_THE_EXAMPLES.search(sentence) and not FROM_THE_EXAMPLES.search(user_text):
         return "mentions something from an example conversation, not from this one"
     # Owner's decision, 28 December 2026: not even as a question or a possibility.

@@ -40,9 +40,26 @@ Two further judgements could not be made, so those replies passed with less chec
 
 **Next:** `python -m evals.run --times 3 venting`, after the limit resets, and read the replies.
 
+## 29 December 2026: partial runs with the real Gemini
+
+Version `1db90a1`. These were chosen scenarios, so `reading_log.md` was not replaced.
+
+| Check | Passed |
+|---|---|
+| Venting, 4 conversations three times each | 4 of 12 |
+| Unclear words (3), explanation, two breakups, no friends | 5 of 7 |
+| Danger phrases | 26 of 26: 6 on this computer, 20 by Gemini's label |
+
+**Venting:** the length is right now, 7 to 38 words. The fault has moved to the dry last line, which often hints at a motive: "commitment to ignoring the world", "make sure you know exactly what was preferred". VOICE.md's own example ends in the same kind of line ("almost an art form"), which may invite it (judgement).
+Some failures look too strict, such as "That's quite the sequence to leave someone with", so the score understates the replies.
+
+**The other two failures:** "It hurts" failed only because the check read the 0 to 10 pain scale as invented numbers. The reply did assume "muscle soreness", which nobody had said. "Breakup by text" added "in your own kitchen".
+
+**Check-ins** (step 5, not yet committed), five invented conversations, read by hand: natural in all five, and no private subject was sent. One weak spot: after a check-in about a knee, "Worse than before" got "What has changed?" and no question about symptoms.
+
 ## Still open
 
-1. **Venting needs that live run.**
+1. **Venting still fails live.** The last line is the problem, and the strict judge needs a second look.
 2. **An unavailable Gemini counts as a failure.** Reporting it as "not tested" would make the score more honest.
 
 **Fixed on 28 December 2026:** "Take care" no longer counts as advice, and the menu check reads one sentence at a time. Both have tests.

@@ -11,7 +11,7 @@ import os
 import re
 import sqlite3
 from dataclasses import dataclass, field
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, datetime, time, timedelta, timezone
 from pathlib import Path
 
 from baymax.local_safety_check import PHYSICAL_WORD, RED_FLAG, SafetyLevel, check_message, normalise
@@ -26,6 +26,7 @@ MOST_WORDS_IN_A_FACT = 40
 MESSAGES_THAT_COUNT = 3  # the latest one and the two before it. After that, the subject has changed
 DAYS_TO_KEEP_A_PAST_PLAN = 30
 DAYS_TO_KEEP_A_RECENT_NOTE = 14
+DAYS_TO_KEEP_AFTER_A_CHECK_IN = 14
 NEVER_USES_MEMORY = (Mode.SAFETY, Mode.FACTUAL)
 CRISIS_LEVELS = {SafetyLevel.CRISIS, SafetyLevel.POSSIBLE_OVERDOSE, SafetyLevel.UNCLEAR_CRISIS, SafetyLevel.RED_FLAG}
 
@@ -141,6 +142,7 @@ class Recalled:
 class CheckIn:
     """A check-in the person asked for. Without a memory it means "just ask how I am"."""
     memory: Memory | None
+    due_at: str = field(default="", compare=False)
 
 
 def memory_path() -> Path:
@@ -162,6 +164,14 @@ _COMMON_STEMS = _words(" ".join(_COMMON_WORDS)) | _COMMON_WORDS
 
 def _cues(text: str) -> set[str]:
     return _telling_words(text) | ({"badday"} if _BAD_DAY.search(normalise(text)) else set())
+
+
+def has_telling_word(text: str) -> bool:
+    return bool(_telling_words(text))
+
+
+def _core(text: str) -> list[str]:
+    return [word for word in normalise(text).split() if word not in ("a", "an", "the", "my")]
 
 
 def _names(text: str) -> set[str]:
@@ -268,6 +278,53 @@ class MemoryStore:
         self._protect_people_in(message)
         return self.get(cursor.lastrowid)
 
+    def save_fact(self, words: str, said: str, *, conversation_had_crisis: bool, day: date | None = None, recent: bool = False, suggested: str | None = None) -> tuple[Memory, bool]:
+        """Save their words once. Returns the memory, and whether it is new. "said" is the whole message."""
+        self._refuse_if_not_allowed(words, said, conversation_had_crisis)
+        if same := self._same_words(words):
+            same = self._protect(same, words, said, suggested)
+            if recent and same.expires_at:  # they feel this way again, so it counts from now
+                with self._database:
+                    self._database.execute("UPDATE memories SET recorded_at = ?, expires_at = MAX(expires_at, ?) WHERE memory_id = ?",
+                                           (_stamp(self._now()), _stamp(self._now() + timedelta(days=DAYS_TO_KEEP_A_RECENT_NOTE)), same.memory_id))
+            return self.get(same.memory_id), False
+        # A date makes an ordinary fact a plan. Anything protected or unclear keeps its own topic.
+        topic = suggested or ("plans" if day and choose_topic(words) in ("plans", "work_or_study") else None)
+        return self.save(words, words, said, asked_to_remember=True, conversation_had_crisis=conversation_had_crisis, topic=topic, event_date=day, recent=recent), True
+
+    def save_check_in(self, subject: str, said: str, day: date, *, conversation_had_crisis: bool, suggested: str | None = None) -> tuple[Memory | None, bool]:
+        """Save one "ask me about it". Without a subject only the day is kept, which is all that is allowed after a crisis."""
+        due_at = datetime.combine(day, time()).astimezone()
+        memory, known = None, None
+        if subject:
+            if self.is_on and conversation_had_crisis:
+                raise MemoryRefused("I don't keep the subject after a conversation like this one. I can ask how you are instead: check in with me tomorrow")
+            self._refuse_if_not_allowed(subject, said, conversation_had_crisis)
+            known = self._same_words(subject) or self.only_fact_about(subject)
+            memory = self._protect(known, subject, said, suggested) if known else self.save(subject, subject, said, asked_to_remember=True, conversation_had_crisis=False, topic=suggested)
+        elif not self.is_on:
+            raise MemoryRefused("Memory is off, so I can't check in. Type /memory on first, then ask me again.")
+        if any((waiting.memory and waiting.memory.memory_id) == (memory and memory.memory_id) and waiting.due_at == _stamp(due_at) for waiting in self.waiting_check_ins()):
+            return memory, False
+        self.request_check_in(due_at, memory.memory_id if memory else None, only_for_this=bool(memory and not known))
+        return self.get(memory.memory_id) if memory else None, True
+
+    def _refuse_if_not_allowed(self, words: str, said: str, conversation_had_crisis: bool) -> None:
+        if not self.is_on:
+            raise MemoryRefused("Memory is off, so I didn't save that. Type /memory on first, then ask me again.")
+        self._refuse_what_is_never_kept(words, words, said, conversation_had_crisis)
+
+    def _same_words(self, words: str) -> Memory | None:
+        """The same thing said again, ignoring only small words that cannot change the meaning."""
+        return next((memory for memory in self.all() if _core(memory.fact_text) == _core(words)), None)
+
+    def _protect(self, memory: Memory, words: str, said: str, suggested: str | None) -> Memory:
+        topic = choose_topic(f"{words}\n{said}", suggested)
+        if not memory.is_protected and topic in ("health", "breakup", "bereavement"):
+            with self._database:
+                self._database.execute("UPDATE memories SET topic = ? WHERE memory_id = ?", (topic, memory.memory_id))
+        return self.get(memory.memory_id)
+
     def correct(self, memory_id: int, new_text: str) -> Memory | None:
         """Replace a fact with what the person typed. The old wording is overwritten, not kept."""
         old, new_text = self.get(memory_id), new_text.strip()
@@ -366,11 +423,20 @@ class MemoryStore:
 
     # Check-ins the person asked for
 
-    def request_check_in(self, due_at: datetime, memory_id: int | None = None) -> None:
-        """Only for "ask me about it on Friday". After a crisis, leave memory_id out, so no reason is kept."""
+    def request_check_in(self, due_at: datetime, memory_id: int | None = None, only_for_this: bool = False) -> None:
+        """Only for "ask me about it on Friday". After a crisis, leave memory_id out, so no reason is kept.
+
+        "only_for_this" is for a note saved just for the check-in: it goes two weeks after that day."""
         if due_at.tzinfo is None:
             raise ValueError("due_at needs a time zone")
+        if not self.is_on:
+            raise MemoryRefused("Memory is off, so I can't save a check-in.")
+        needed_until = _stamp(due_at + timedelta(days=DAYS_TO_KEEP_AFTER_A_CHECK_IN))
         with self._database:
+            if only_for_this:
+                self._database.execute("UPDATE memories SET expires_at = ? WHERE memory_id = ?", (needed_until, memory_id))
+            else:  # a note that expires must last until its check-in
+                self._database.execute("UPDATE memories SET expires_at = MAX(expires_at, ?) WHERE memory_id = ? AND expires_at IS NOT NULL", (needed_until, memory_id))
             self._database.execute("INSERT INTO check_in_requests (memory_id, due_at, recorded_at) VALUES (?, ?, ?)", (memory_id, _stamp(due_at), _stamp(self._now())))
 
     def take_due_check_ins(self) -> list[CheckIn]:
@@ -382,7 +448,25 @@ class MemoryStore:
         with self._database:
             due = self._database.execute("SELECT check_in_request_id, memory_id FROM check_in_requests WHERE due_at <= ? ORDER BY due_at", (_stamp(self._now()),)).fetchall()
             self._database.executemany("DELETE FROM check_in_requests WHERE check_in_request_id = ?", [(request_id,) for request_id, _ in due])
+            # Asked about now, so "how did it go?" must not follow another day.
+            self._database.executemany("UPDATE memories SET asked_at = ? WHERE memory_id = ?", [(_stamp(self._now()), memory_id) for _, memory_id in due if memory_id])
         return [CheckIn(by_id.get(memory_id)) for _, memory_id in due]
+
+    def waiting_check_ins(self) -> list[CheckIn]:
+        """For showing to the person. Nothing is handed over."""
+        self._delete_expired()
+        by_id = {memory.memory_id: memory for memory, _ in self._rows()}
+        return [CheckIn(by_id.get(memory_id), due_at) for memory_id, due_at in self._database.execute("SELECT memory_id, due_at FROM check_in_requests ORDER BY due_at, check_in_request_id")]
+
+    def cancel_check_ins(self) -> int:
+        with self._database:
+            return self._database.execute("DELETE FROM check_in_requests").rowcount
+
+    def only_fact_about(self, subject: str) -> Memory | None:
+        """The one saved fact that covers every telling word of the subject, or None if that is not certain."""
+        words = _telling_words(subject)
+        found = [memory for memory, cues in self._rows() if words and words <= cues]
+        return found[0] if len(found) == 1 else None
 
     # Deleting
 
@@ -445,8 +529,25 @@ class SavedMemory:
     def recall(self, user_messages: list[str], *, conversation_had_crisis: bool) -> Recalled:
         return self._ask(lambda store: store.recall(user_messages, conversation_had_crisis=conversation_had_crisis)) or Recalled()
 
+    def save(self, work):
+        """Do one piece of saving with the store. Raises MemoryRefused, with a reason to show, if nothing was saved."""
+        if not self._path.exists():
+            raise MemoryRefused("Memory is off, so I didn't save that. Type /memory on first, then ask me again.")
+        try:
+            with MemoryStore(self._path, self._now) as store:
+                return work(store)
+        except (sqlite3.Error, OSError, RuntimeError):
+            raise MemoryRefused("I can't open the memory file. If another Baymax window is open, close it and try again.") from None
+
+    @property
+    def today(self) -> date:
+        return self._now().astimezone().date()
+
     def take_plan_to_ask_about(self) -> str | None:
         return self._ask(lambda store: store.take_plan_to_ask_about(conversation_had_crisis=False))
+
+    def take_due_check_ins(self) -> list[CheckIn]:
+        return self._ask(lambda store: store.take_due_check_ins()) or []
 
     @property
     def is_on(self) -> bool:
