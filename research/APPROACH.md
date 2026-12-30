@@ -185,6 +185,27 @@
 - **Tested:** 9 offline tests (`tests/test_voice_output.py`) cover the settings sent, the pause, off, empty text, a failed connection, an empty answer and bad settings. A live check made a real voice sample, decoded it and passed it to the player (stubbed), with no error.
 - **Not tested:** hearing it through the speakers, and a long reply's timing.
 
+### 23. Phase 5: a talking loop
+
+- **Built** (30 December 2026): `/conversation` listens until a pause of one second, answers aloud, and listens again. Speaking while he talks stops him, after he has been speaking for 0.8 seconds and the voice has been loud for 0.4 seconds. Space goes back to typing (Ctrl+C does not, because Command Prompt closes on it). When you interrupt him, the words you began with are kept and he listens straight away. Typed and spoken messages go through one handler (`Session.handle` in `baymaxz/__main__.py`).
+- **Latency:** the speech model now uses beam size 1. On the sample, `small` took about 7 seconds with beam size 5 and about 3.5 to 5 seconds with beam size 1, with the same words. The reply itself still waits for Gemini and the voice service, so the whole turn is not yet measured.
+- **Decisions, for the owner to change:** the thresholds (0.02 to hear speech, 0.08 to interrupt) are guesses that have not been tuned with a real voice. Interrupting needs headphones to be reliable. Words said while he was speaking are not kept: the rest of the sentence is heard, but its start is lost.
+- **Tested:** 11 offline tests in the two voice files, covering the pause rule, the maximum length, barge-in with fake speakers, and a microphone that fails. Live: the real microphone waited 15 seconds in silence and returned nothing, as designed. Not tested live: a real interruption.
+
+### 24. Phase 6: check-ins on Baymaxz's own initiative
+
+- **Built** (30 December 2026): a morning and an evening check-in, at times set in `.env`, asked while the program is open (APScheduler checks once a minute). Each happens once a day, within three hours of its time, and never in quiet hours. `/snooze` brings back the one just asked. `/daily off` and `/daily on` switch them.
+- **Decision, following the on-hold rule:** the check-ins ask about mood, water and pain, but their answers are not stored as health records. This keeps `docs/MEMORY_SCHEMA.md` true. Storing the answers, for trends, is Phase 7 and needs the owner's decision first.
+- **Limit:** Baymaxz reaches out only while the program is open. Reaching out when it is closed needs a background service, which is part of Phase 9.
+- **Tested:** 19 offline tests with fixed times cover the due times, windows, quiet hours, once a day, snoozing and disabling. A live run started and stopped the scheduler without error. Not tested live: a check-in arriving while you are typing.
+
+### 25. "All the tests failed" was the wrong Python, not the tests
+
+- **Problem** (owner's report, 30 December 2026): every test failed. Reproduced: a plain `python` on this PC runs a global Python 3.14 at `AppData\Local\Python\pythoncore-3.14-64`, which does not have the project's dependencies. Most test modules then fail to import (`dotenv`, `soundfile`, `sounddevice`), so a whole-suite run reports a wall of import errors and almost nothing actually runs. With `.venv\Scripts\python.exe`, all 382 tests pass.
+- **Fix:** launchers that always use the virtual environment, so a stray global `python` cannot be used by mistake: `run-tests.cmd` / `run-tests.ps1` for the tests, `baymaxz.cmd` / `baymaxz.ps1` for the app. No test or app code changed, because nothing there was wrong.
+- **Two Windows details the launchers handle:** the project folder has a space in its path, so paths are quoted and the scripts `cd` to their own folder first. `unittest` writes its progress dots and the final `OK` to stderr; PowerShell would show that as red "errors" (and, under `-ErrorActionPreference Stop`, treat a pass as a failure), so `run-tests.ps1` converts those lines to plain text and reports python's real exit code. `baymaxz.ps1` runs without a pipe, so typing to Baymaxz still works.
+- **Checked:** `run-tests.cmd` and `run-tests.ps1` both end in `Ran 382 tests ... OK` with exit code 0; `baymaxz.cmd`/`.ps1` start the app and `/quit` leaves cleanly.
+
 ### The idea behind the memory plan
 
 The plan is in [PHASE2_MEMORY_PLAN.md](../docs/PHASE2_MEMORY_PLAN.md). It uses the main lesson from step 8: a protected fact is never sent to Gemini, instead of being sent with a request not to mention it. The parts and the flow are drawn in [MEMORY_FLOW.md](MEMORY_FLOW.md).

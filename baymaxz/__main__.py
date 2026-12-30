@@ -3,16 +3,27 @@
 import argparse
 import sys
 import textwrap
+from datetime import datetime
 
 from baymaxz.conversation import Conversation
 from baymaxz.gemini_brain import GeminiBrain
 from baymaxz.memory import SavedMemory
 from baymaxz.memory_commands import MemoryCommands
+from baymaxz.routines import DEFAULT_EVENING, DEFAULT_MORNING, DEFAULT_SNOOZE_MINUTES, Routines, parse_clock, parse_quiet_hours
 from baymaxz.settings import load_settings
-from baymaxz.voice_input import VoiceInput, listen
+from baymaxz.voice_input import BackToTyping, VoiceInput, drain_keys, listen, listen_hands_free, space_pressed
 from baymaxz.voice_output import PRIVACY_NOTE, SPEAK_OFF_NOTE, SPEAK_ON_NOTE, VoiceOutput
 
 GOODBYES = {"/quit", "/exit", "quit", "exit", "bye", "goodbye", "bye baymaxz", "goodbye baymaxz", "good night", "goodnight"}
+CONVERSATION_NOTE = ("Voice conversation is on. I listen, answer aloud, then listen again. Speak while I am talking to interrupt me. "
+                     "Press Space to go back to typing, or say goodbye to leave.")
+STOPPED_NOTE = "Stopped. You are back at the prompt. Baymaxz is still here."
+CONVERSATION_OFF_NOTE = "Back to typing. Type /conversation to talk again."
+INTERRUPTED_NOTE = "        [You interrupted me. Listening.]"
+DAILY_ON_NOTE = "Daily check-ins are on."
+DAILY_OFF_NOTE = "Daily check-ins are off. Type /daily on to start them again."
+SNOOZE_NOTE = "Not now. I'll ask again in {minutes} minutes, if it is still within the time for that check-in."
+SNOOZE_NONE_NOTE = "Nothing to snooze. Check-ins come at the times you set."
 
 
 def say(text: str) -> None:
@@ -22,11 +33,168 @@ def say(text: str) -> None:
     print("\n\n".join(wrapped))
 
 
-
 def _speak(voice_out: VoiceOutput, text: str) -> None:
     problem = voice_out.speak(text)
     if problem:
         print(f"        [{problem}]")
+
+
+class Session:
+    """One run of the program: typed, spoken and scheduled messages all go through here."""
+
+    def __init__(self, settings, show_source: bool):
+        self.help_details = f"[Help: emergency {settings.emergency_contact} | support {settings.crisis_contact}]"
+        self.show_source = show_source
+        self.at_typing_prompt = False  # true while waiting at "You:", so a check-in can show the prompt again after it
+        self.conversation = Conversation(settings, GeminiBrain(settings), SavedMemory())
+        self.memory_commands = MemoryCommands(self.conversation)
+        self.voice = VoiceInput(settings.whisper_model)
+        self.voice_out = VoiceOutput(settings.voice_name, settings.voice_rate, settings.voice_volume,
+                                     on=settings.speak_replies, barge_in=settings.barge_in)
+        self.routines = Routines(self.check_in, morning=parse_clock(settings.morning_check_in, DEFAULT_MORNING),
+                                 evening=parse_clock(settings.evening_check_in, DEFAULT_EVENING),
+                                 quiet=parse_quiet_hours(settings.quiet_hours), enabled=settings.daily_check_ins)
+
+    def check_in(self, kind: str, prompt: str) -> None:
+        """Called by the scheduler's thread: Baymaxz reaches out on his own."""
+        print(f"\n        [{kind.capitalize()} check-in]")
+        say(prompt)
+        _speak(self.voice_out, prompt)
+        if self.at_typing_prompt:
+            print("\nYou:    ", end="", flush=True)
+
+    def handle(self, message: str) -> bool:
+        """Answer one message. Returns False when the person has said goodbye."""
+        lowered = message.lower()
+        if lowered == "/help":
+            print(self.help_details)
+            return True
+        if lowered in ("/speak on", "/speak off"):
+            self.voice_out.on = lowered == "/speak on"
+            print(SPEAK_ON_NOTE if self.voice_out.on else SPEAK_OFF_NOTE)
+            return True
+        if lowered in ("/daily on", "/daily off"):
+            self.routines.enabled = lowered == "/daily on"
+            print(DAILY_ON_NOTE if self.routines.enabled else DAILY_OFF_NOTE)
+            return True
+        if lowered == "/snooze" or lowered.startswith("/snooze "):
+            words = lowered.split()
+            minutes = int(words[1]) if len(words) == 2 and words[1].isdigit() else DEFAULT_SNOOZE_MINUTES
+            if self.routines.snooze(datetime.now().astimezone(), minutes):
+                print(SNOOZE_NOTE.format(minutes=minutes))
+            else:
+                print(SNOOZE_NONE_NOTE)
+            return True
+        if lowered.rstrip(".!") in GOODBYES:
+            if self.conversation.urgent_help_needed:
+                print(self.help_details)
+                say("Please don't stay alone with this. Help is there whenever you're ready.")
+            else:
+                say("Goodbye for now. Take care of yourself.")
+            return False
+        answer = self.memory_commands.answer(message)
+        if answer is not None:
+            print(answer)
+            return True
+        reply = self.conversation.respond(message)
+        say(reply.text)
+        _speak(self.voice_out, reply.text)
+        for note in reply.saved_notes:
+            print(f"        [Your saved note, not sent to Gemini: {note}]")
+        if reply.memory_line:
+            print(f"        {reply.memory_line}")
+        if reply.offer_to_remember:
+            print("        [Type \"remember this\" and I'll keep what you just said for 14 days, so I can ask about it if you bring it up again.]")
+        if reply.show_help_details:
+            print(self.help_details)
+        if self.show_source:
+            offered = f"; mode: {reply.mode}" if reply.mode else ""
+            if reply.situation:
+                offered += f"; situation file: {reply.situation}"
+            elif reply.source == "Gemini":
+                offered += f"; reviewed notes offered: {', '.join(reply.notes_offered)}" if reply.notes_offered else "; no reviewed notes, so any facts are Gemini's general knowledge"
+            if reply.facts_offered:
+                offered += f"; saved facts sent: {' | '.join(reply.facts_offered)}"
+            print(f"        ({reply.source}{offered})")
+        return True
+
+    def conversation_mode(self) -> bool:
+        """Hands-free: listen, answer aloud, listen again. Space goes back to typing. Returns False on goodbye."""
+        print(CONVERSATION_NOTE)
+        drain_keys()  # keys typed before this point must not stop the conversation at once
+        self.voice_out.stop = space_pressed
+        head: list = []  # the start of an interruption, so the words said over him are not lost
+        try:
+            while True:
+                try:
+                    heard = listen_hands_free(self.voice, head=head, stop=space_pressed)
+                except BackToTyping:
+                    print(CONVERSATION_OFF_NOTE)
+                    return True
+                head = []
+                if not heard:
+                    continue
+                if not self.handle(heard):
+                    return False  # goodbye ends the program, as it does when typed
+                if self.voice_out.stopped:
+                    print(CONVERSATION_OFF_NOTE)
+                    return True
+                drain_keys()  # keys pressed while he was thinking are not a reason to stop
+                if self.voice_out.interrupted:
+                    print(INTERRUPTED_NOTE)
+                    head = list(self.voice_out.heard)
+        finally:
+            self.voice_out.stop = None
+
+
+def run(session: Session, settings) -> None:
+    print("Baymaxz is a wellbeing companion, not a medical provider. It can miss an emergency.")
+    print("What you type is sent to Google Gemini, except messages its local safety check handles.")
+    print("On Gemini's free tier, people may review it, so leave out names and private details.")
+    print("Speech is turned into text on this computer. Only the words are sent, and no audio is kept.")
+    if session.voice_out.on:
+        print(PRIVACY_NOTE)
+    print(session.memory_commands.status())
+    print("Type /help for help contacts, /talk to speak once (no interrupting), /conversation to talk back and forth (you can interrupt him there), "
+          "/speak off to stop spoken replies, /memory for what is saved, or /quit to leave.")
+    if session.routines.enabled:
+        print(f"Daily check-ins: morning {session.routines.morning:%H:%M}, evening {session.routines.evening:%H:%M}. "
+              "/snooze 30 asks later, /daily off stops them, and none come during quiet hours.")
+    if settings.missing_help_settings:
+        print(f"\nWARNING: please add {' and '.join(settings.missing_help_settings)} to .env.")
+    if settings.emergency_number_looks_personal:
+        print("\nWARNING: BAYMAXZ_EMERGENCY_NUMBER in .env looks like a personal phone number, so Baymaxz will say")
+        print("\"your local emergency number\" instead. Please correct it.")
+    print()
+    greeting = session.conversation.greet()
+    say(greeting)
+    _speak(session.voice_out, greeting)
+
+    while True:
+        try:
+            session.at_typing_prompt = True
+            message = input("\nYou:    ").strip()
+        except (EOFError, KeyboardInterrupt):
+            message = "/quit"
+            print()
+        finally:
+            session.at_typing_prompt = False
+        if not message:
+            continue
+        try:  # Ctrl+C while listening, speaking or thinking stops that step only: the program keeps running
+            if message.lower() == "/talk":
+                message = listen(session.voice, input_fn=input)  # the words heard, then handled exactly like typed text
+                if not message:
+                    continue
+            elif message.lower() == "/conversation":
+                if not session.conversation_mode():
+                    return
+                continue
+            if not session.handle(message):
+                return
+        except KeyboardInterrupt:
+            print()
+            print(STOPPED_NOTE)
 
 
 def main() -> None:
@@ -38,80 +206,12 @@ def main() -> None:
             stream.reconfigure(encoding="utf-8", errors="replace")
 
     settings = load_settings()
-    help_details = f"[Help: emergency {settings.emergency_contact} | support {settings.crisis_contact}]"
-    conversation = Conversation(settings, GeminiBrain(settings), SavedMemory())
-    memory_commands = MemoryCommands(conversation)
-    voice = VoiceInput(settings.whisper_model)
-    voice_out = VoiceOutput(settings.voice_name, settings.voice_rate, settings.voice_volume, on=settings.speak_replies)
-
-    print("Baymaxz is a wellbeing companion, not a medical provider. It can miss an emergency.")
-    print("What you type is sent to Google Gemini, except messages its local safety check handles.")
-    print("On Gemini's free tier, people may review it, so leave out names and private details.")
-    print("Speech is turned into text on this computer. Only the words are sent, and no audio is kept.")
-    if voice_out.on:
-        print(PRIVACY_NOTE)
-    print(memory_commands.status())
-    print("Type /help for help contacts, /talk to speak, /speak off to stop spoken replies, /memory for what is saved, or /quit to leave.")
-    if settings.missing_help_settings:
-        print(f"\nWARNING: please add {' and '.join(settings.missing_help_settings)} to .env.")
-    if settings.emergency_number_looks_personal:
-        print("\nWARNING: BAYMAXZ_EMERGENCY_NUMBER in .env looks like a personal phone number, so Baymaxz will say")
-        print("\"your local emergency number\" instead. Please correct it.")
-    print()
-    greeting = conversation.greet()
-    say(greeting)
-    _speak(voice_out, greeting)
-
-    while True:
-        try:
-            message = input("\nYou:    ").strip()
-        except (EOFError, KeyboardInterrupt):
-            message = "/quit"
-            print()
-        if not message:
-            continue
-        if message.lower() == "/help":
-            print(help_details)
-            continue
-        if message.lower() == "/talk":
-            message = listen(voice, input_fn=input)  # the words heard, then handled exactly like typed text
-            if not message:
-                continue
-        if message.lower() in ("/speak on", "/speak off"):
-            voice_out.on = message.lower() == "/speak on"
-            print(SPEAK_ON_NOTE if voice_out.on else SPEAK_OFF_NOTE)
-            continue
-        if message.lower().rstrip(".!") in GOODBYES:
-            if conversation.urgent_help_needed:
-                print(help_details)
-                say("Please don't stay alone with this. Help is there whenever you're ready.")
-            else:
-                say("Goodbye for now. Take care of yourself.")
-            return
-        answer = memory_commands.answer(message)
-        if answer is not None:
-            print(answer)
-            continue
-        reply = conversation.respond(message)
-        say(reply.text)
-        _speak(voice_out, reply.text)
-        for note in reply.saved_notes:
-            print(f"        [Your saved note, not sent to Gemini: {note}]")
-        if reply.memory_line:
-            print(f"        {reply.memory_line}")
-        if reply.offer_to_remember:
-            print("        [Type \"remember this\" and I'll keep what you just said for 14 days, so I can ask about it if you bring it up again.]")
-        if reply.show_help_details:
-            print(help_details)
-        if show_source:
-            offered = f"; mode: {reply.mode}" if reply.mode else ""
-            if reply.situation:
-                offered += f"; situation file: {reply.situation}"
-            elif reply.source == "Gemini":
-                offered += f"; reviewed notes offered: {', '.join(reply.notes_offered)}" if reply.notes_offered else "; no reviewed notes, so any facts are Gemini's general knowledge"
-            if reply.facts_offered:
-                offered += f"; saved facts sent: {' | '.join(reply.facts_offered)}"
-            print(f"        ({reply.source}{offered})")
+    session = Session(settings, show_source)
+    session.routines.start()
+    try:
+        run(session, settings)
+    finally:
+        session.routines.stop()
 
 
 if __name__ == "__main__":

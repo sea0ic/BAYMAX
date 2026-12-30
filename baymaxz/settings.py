@@ -23,6 +23,11 @@ class Settings:
     voice_rate: str = DEFAULT_VOICE_RATE  # speed, as a percentage change
     voice_volume: str = DEFAULT_VOICE_VOLUME  # loudness, as a percentage change
     speak_replies: bool = True  # False from BAYMAXZ_SPEAK_REPLIES=off; /speak on and /speak off change it while running
+    barge_in: bool = True  # False from BAYMAXZ_BARGE_IN=off: Baymaxz finishes speaking even if you start talking
+    daily_check_ins: bool = False  # True from BAYMAXZ_DAILY_ON=on. Off by default; /daily on and /daily off change it while running
+    morning_check_in: str = "08:30"  # BAYMAXZ_MORNING_CHECK_IN, as HH:MM
+    evening_check_in: str = "20:30"  # BAYMAXZ_EVENING_CHECK_IN, as HH:MM
+    quiet_hours: str = "22:00-07:00"  # BAYMAXZ_QUIET_HOURS, as START-END; no check-ins then
     emergency_number: str = ""
     crisis_line: str = ""
 
@@ -64,6 +69,11 @@ def load_settings() -> Settings:
         voice_rate=read("BAYMAXZ_VOICE_RATE") or DEFAULT_VOICE_RATE,
         voice_volume=read("BAYMAXZ_VOICE_VOLUME") or DEFAULT_VOICE_VOLUME,
         speak_replies=read("BAYMAXZ_SPEAK_REPLIES").lower() != "off",
+        barge_in=read("BAYMAXZ_BARGE_IN").lower() != "off",
+        daily_check_ins=read("BAYMAXZ_DAILY_ON").lower() == "on",
+        morning_check_in=read("BAYMAXZ_MORNING_CHECK_IN") or "08:30",
+        evening_check_in=read("BAYMAXZ_EVENING_CHECK_IN") or "20:30",
+        quiet_hours=read("BAYMAXZ_QUIET_HOURS") or "22:00-07:00",
         emergency_number=read("BAYMAXZ_EMERGENCY_NUMBER"),
         crisis_line=read("BAYMAXZ_CRISIS_LINE"),
     )

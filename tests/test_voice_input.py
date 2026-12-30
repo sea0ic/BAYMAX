@@ -5,7 +5,8 @@ import unittest
 import numpy as np
 
 from baymaxz.voice_input import (
-    FIRST_LOAD_NOTE, LISTENING_NOTE, NO_MICROPHONE_NOTE, NO_SPEECH_NOTE, SAMPLE_RATE, VoiceInput, VoiceUnavailable, listen)
+    BLOCK_SECONDS, FIRST_LOAD_NOTE, HANDS_FREE_NOTE, LISTENING_NOTE, NO_MICROPHONE_NOTE, NO_SPEECH_NOTE, SAMPLE_RATE, VoiceInput,
+    BackToTyping, VoiceUnavailable, capture_utterance, listen, listen_hands_free)
 
 
 class FakeStream:
@@ -88,7 +89,7 @@ class TranscribeTests(unittest.TestCase):
         text = voice.transcribe(loud(1.0), print_fn=notes.append)
         self.assertEqual(text, "I feel tired")
         self.assertEqual(seen, {"name": "small", "device": "cpu", "compute_type": "int8"})
-        self.assertEqual(whisper.calls, [(SAMPLE_RATE, "en", True, 5)])
+        self.assertEqual(whisper.calls, [(SAMPLE_RATE, "en", True, 1)])
         self.assertEqual(notes, [FIRST_LOAD_NOTE])
 
     def test_model_loads_once(self):
@@ -140,13 +141,103 @@ class ListenTests(unittest.TestCase):
         notes = []
         text = listen(self.ScriptedVoice(np.zeros(0, dtype=np.float32), ""), input_fn=lambda prompt: "", print_fn=notes.append)
         self.assertEqual(text, "")
-        self.assertEqual(notes[-1], NO_SPEECH_NOTE)
+        self.assertEqual(notes[-1], NO_SPEECH_NOTE + " Type /talk to try again.")
 
     def test_microphone_problem_is_shown_not_raised(self):
         voice = VoiceInput("small", sound_device=FakeSoundDevice(fail=True))
         notes = []
         self.assertEqual(listen(voice, input_fn=lambda prompt: "", print_fn=notes.append), "")
         self.assertEqual(notes[-1], NO_MICROPHONE_NOTE)
+
+
+class HandsFreeTests(unittest.TestCase):
+    """Phase 5: the rules for when a turn starts and ends. The microphone is replaced by a list of blocks."""
+
+    @staticmethod
+    def blocks(*levels):
+        """One block per level, each BLOCK_SECONDS long, at that loudness."""
+        size = int(BLOCK_SECONDS * SAMPLE_RATE)
+        return [np.full(size, level, dtype=np.float32) for level in levels]
+
+    @staticmethod
+    def reader(blocks):
+        queue = list(blocks)
+        return lambda: queue.pop(0)
+
+    def test_keeps_speech_until_a_pause(self):
+        speech = [0.2] * 5
+        pause = [0.0] * 12  # 1.2 seconds, longer than the one-second pause that ends a turn
+        audio = capture_utterance(self.reader(self.blocks(*(speech + pause + [0.2]))))
+        self.assertEqual(len(audio), int((len(speech) + 10) * BLOCK_SECONDS * SAMPLE_RATE))
+
+    def test_a_short_pause_inside_speech_does_not_end_the_turn(self):
+        levels = [0.2, 0.0, 0.0, 0.2, 0.2] + [0.0] * 10
+        audio = capture_utterance(self.reader(self.blocks(*levels)))
+        self.assertEqual(len(audio), 15 * int(BLOCK_SECONDS * SAMPLE_RATE))  # the five words, the short pause, then the final pause
+
+    def test_nobody_speaking_gives_nothing(self):
+        silence = [0.0] * int(16 / BLOCK_SECONDS)
+        self.assertEqual(capture_utterance(self.reader(self.blocks(*silence))).size, 0)
+
+    def test_a_turn_is_cut_off_at_the_maximum_length(self):
+        audio = capture_utterance(self.reader(self.blocks(*([0.2] * 300))))
+        self.assertLessEqual(len(audio), int(25.0 * SAMPLE_RATE) + int(BLOCK_SECONDS * SAMPLE_RATE))
+
+    def test_hands_free_returns_the_words_and_says_it_is_listening(self):
+        class Voice:
+            def record_hands_free(self, head=(), stop=None):
+                return np.full(SAMPLE_RATE, 0.2, dtype=np.float32)
+
+            def transcribe(self, audio, print_fn):
+                return "I need a break"
+
+        notes = []
+        self.assertEqual(listen_hands_free(Voice(), print_fn=notes.append), "I need a break")
+        self.assertEqual(notes[0], HANDS_FREE_NOTE)
+
+    def test_space_stops_the_listening_and_is_not_a_microphone_problem(self):
+        stops = iter([False, True])
+        with self.assertRaises(BackToTyping):
+            capture_utterance(self.reader(self.blocks(*([0.0] * 10))), stop=lambda: next(stops))
+
+    def test_space_during_hands_free_listening_raises_back_to_typing(self):
+        class Microphone:
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *exc):
+                return False
+
+            def read(self, frames):
+                return np.zeros((frames, 1), dtype=np.float32), False
+
+        class Device:
+            def InputStream(self, **kwargs):
+                return Microphone()
+
+        voice = VoiceInput("small", sound_device=Device())
+        with self.assertRaises(BackToTyping):  # not turned into "the microphone cannot be used"
+            listen_hands_free(voice, print_fn=lambda note: None, stop=lambda: True)
+
+    def test_speech_already_heard_is_kept_when_listening_resumes(self):
+        head = self.blocks(*([0.2] * 3))
+        audio = capture_utterance(self.reader(self.blocks(*([0.0] * 10))), head=head)
+        self.assertEqual(len(audio), 13 * int(BLOCK_SECONDS * SAMPLE_RATE))  # the three heard blocks, then the pause
+
+    def test_listen_hands_free_passes_the_heard_start_through(self):
+        seen = {}
+
+        class Voice:
+            def record_hands_free(self, head=(), stop=None):
+                seen["head"] = list(head)
+                return np.full(SAMPLE_RATE, 0.2, dtype=np.float32)
+
+            def transcribe(self, audio, print_fn):
+                return "carry on"
+
+        head = self.blocks(*([0.2] * 2))
+        listen_hands_free(Voice(), print_fn=lambda note: None, head=head)
+        self.assertEqual(len(seen["head"]), 2)
 
 
 if __name__ == "__main__":

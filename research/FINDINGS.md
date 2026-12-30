@@ -35,6 +35,7 @@ How sure we are:
 |---|---|---|---|
 | 20 | **Local speech-to-text is accurate on clear speech but slow on this computer.** A clear sentence came back word for word. A warm run took about 12 seconds for about 4 seconds of speech, which is too slow for a natural back-and-forth | Phase 3 check, 30 December 2026, `small` model at int8 on the CPU | Measured, one sentence |
 | 22 | **A spoken reply is only as private as its voice service.** With `edge-tts`, the text of each reply goes to Microsoft, which the design already accepts for now. The program therefore says so at the start, rather than only in the documents | DESIGN.md, section 5, and the notice in `baymaxz/voice_output.py` | Judgement, from the design decision |
+| 23 | **Count time in whole blocks, not in seconds added up.** Adding 0.1 ten times gives 0.9999..., so a one-second pause was detected one block late, and the test caught it | Hands-free tests, 30 December 2026 | Measured, fixed |
 | 21 | **A key press is not speech.** Very short or silent recordings are not sent to the model at all, because it invents words such as "thank you" from silence | Stand-in tests, `tests/test_voice_input.py` | Judgement, tested offline |
 
 ## Testing
