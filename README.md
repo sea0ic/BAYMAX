@@ -1,6 +1,6 @@
 # BAYMAXZ
 
-A calm, voice-first desktop companion for everyday well-being, inspired by Baymaxz from *Big Hero 6*. A personal, non-commercial learning project.
+A calm, voice-first desktop companion for everyday well-being, inspired by Baymax from *Big Hero 6*. A personal, non-commercial learning project.
 
 **BAYMAXZ is not a medical provider.** It does not diagnose, prescribe or handle emergencies. In an emergency, call your local emergency number.
 
