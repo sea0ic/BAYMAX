@@ -9,11 +9,13 @@ google-genai==3.12.0
 
 # Phase 2: memory uses sqlite3, which ships with Python (nothing to install)
 
-# Phase 3: local speech-to-text
+# Phase 3: local speech-to-text, and the microphone it listens to
 faster-whisper==1.2.1
+sounddevice==0.5.6
 
-# Phase 4: text-to-speech (sends reply text to Microsoft; see DESIGN.md, section 5)
+# Phase 4: text-to-speech (sends reply text to Microsoft; see DESIGN.md, section 5), and decoding its audio
 edge-tts==7.4.3
+soundfile==0.14.0
 
 # Phase 6: scheduled check-ins (3.x is the stable line)
 APScheduler==3.11.4

@@ -8,12 +8,21 @@ from dotenv import load_dotenv
 
 PROJECT_FOLDER = Path(__file__).resolve().parent.parent
 DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite"
+DEFAULT_WHISPER_MODEL = "small"  # speech-to-text size: "base" is faster and less accurate, "medium" is slower and needs more memory
+DEFAULT_VOICE = "en-GB-SoniaNeural"  # a calm British English voice from edge-tts
+DEFAULT_VOICE_RATE = "-10%"  # a little slower than normal, to be gentle
+DEFAULT_VOICE_VOLUME = "+0%"
 
 
 @dataclass(frozen=True)
 class Settings:
     gemini_api_key: str = field(default="", repr=False)
     gemini_model: str = DEFAULT_GEMINI_MODEL
+    whisper_model: str = DEFAULT_WHISPER_MODEL
+    voice_name: str = DEFAULT_VOICE
+    voice_rate: str = DEFAULT_VOICE_RATE  # speed, as a percentage change
+    voice_volume: str = DEFAULT_VOICE_VOLUME  # loudness, as a percentage change
+    speak_replies: bool = True  # False from BAYMAXZ_SPEAK_REPLIES=off; /speak on and /speak off change it while running
     emergency_number: str = ""
     crisis_line: str = ""
 
@@ -50,6 +59,11 @@ def load_settings() -> Settings:
     return Settings(
         gemini_api_key=read("BAYMAXZ_GEMINI_API_KEY"),
         gemini_model=read("BAYMAXZ_GEMINI_MODEL") or DEFAULT_GEMINI_MODEL,
+        whisper_model=read("BAYMAXZ_WHISPER_MODEL") or DEFAULT_WHISPER_MODEL,
+        voice_name=read("BAYMAXZ_VOICE") or DEFAULT_VOICE,
+        voice_rate=read("BAYMAXZ_VOICE_RATE") or DEFAULT_VOICE_RATE,
+        voice_volume=read("BAYMAXZ_VOICE_VOLUME") or DEFAULT_VOICE_VOLUME,
+        speak_replies=read("BAYMAXZ_SPEAK_REPLIES").lower() != "off",
         emergency_number=read("BAYMAXZ_EMERGENCY_NUMBER"),
         crisis_line=read("BAYMAXZ_CRISIS_LINE"),
     )

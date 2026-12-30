@@ -4,7 +4,7 @@ A calm, voice-first desktop companion for everyday well-being, inspired by Bayma
 
 **BAYMAXZ is not a medical provider.** It does not diagnose, prescribe or handle emergencies. In an emergency, call your local emergency number.
 
-**Status:** Phase 1. You can type to Baymaxz in the terminal. Voice arrives in Phases 3 to 5.
+**Status:** Phase 4. You can type to Baymaxz in the terminal, or talk with `/talk`. Baymaxz speaks his replies aloud. Full back-and-forth voice conversation comes in Phase 5.
 
 ## Set up (Windows PowerShell, with [uv](https://docs.astral.sh/uv/) installed)
 
@@ -30,6 +30,10 @@ Add `--test-gemini-key` to check the key with Google. This only asks for the lis
 ```powershell
 .\.venv\Scripts\python.exe -m baymaxz
 ```
+
+Baymaxz speaks each reply aloud in a calm voice. The text of each spoken reply is sent to Microsoft's voice service (edge-tts), and he tells you so when you start. Type `/speak off` to stop, or `/speak on` to start again. Set `BAYMAXZ_SPEAK_REPLIES=off` in `.env` to start silent. `BAYMAXZ_VOICE`, `BAYMAXZ_VOICE_RATE` (e.g. `-15%`) and `BAYMAXZ_VOICE_VOLUME` (e.g. `+5%`) change the voice.
+
+Type `/talk`, then speak. Press Enter when you have finished, and Baymaxz shows what it heard before replying. Speech is turned into text on this computer, the first time after a download of a few hundred megabytes (the `small` model). No audio is kept. Set `BAYMAXZ_WHISPER_MODEL` in `.env` to `base` for a faster, less accurate model.
 
 Type `/help` for your help contacts and `/quit` to leave. Add `--show-source` to see where each reply came from, its response mode, and which reviewed knowledge notes were offered.
 

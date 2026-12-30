@@ -29,6 +29,14 @@ How sure we are:
 | 18 | **When a mistake would hurt, make the safe outcome the default.** Recognise what is harmless instead of listing everything harmful | 24 of 27 new painful phrases slipped past the word lists; none did after the default was turned around | Measured, invented phrases |
 | 19 | **Use words for danger and context for meaning.** Word checks work offline and are predictable, but take "paint" for "pain". Context understands more, but needs Gemini and can be wrong | "I painted 8 rooms" got the strong pain reply | Measured offline; Gemini's part not tested yet |
 
+## Voice
+
+| # | Finding | Evidence | Sure? |
+|---|---|---|---|
+| 20 | **Local speech-to-text is accurate on clear speech but slow on this computer.** A clear sentence came back word for word. A warm run took about 12 seconds for about 4 seconds of speech, which is too slow for a natural back-and-forth | Phase 3 check, 30 December 2026, `small` model at int8 on the CPU | Measured, one sentence |
+| 22 | **A spoken reply is only as private as its voice service.** With `edge-tts`, the text of each reply goes to Microsoft, which the design already accepts for now. The program therefore says so at the start, rather than only in the documents | DESIGN.md, section 5, and the notice in `baymaxz/voice_output.py` | Judgement, from the design decision |
+| 21 | **A key press is not speech.** Very short or silent recordings are not sent to the model at all, because it invents words such as "thank you" from silence | Stand-in tests, `tests/test_voice_input.py` | Judgement, tested offline |
+
 ## Testing
 
 | # | Finding | Evidence | Sure? |

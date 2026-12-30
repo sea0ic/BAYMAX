@@ -9,6 +9,8 @@ from baymaxz.gemini_brain import GeminiBrain
 from baymaxz.memory import SavedMemory
 from baymaxz.memory_commands import MemoryCommands
 from baymaxz.settings import load_settings
+from baymaxz.voice_input import VoiceInput, listen
+from baymaxz.voice_output import PRIVACY_NOTE, SPEAK_OFF_NOTE, SPEAK_ON_NOTE, VoiceOutput
 
 GOODBYES = {"/quit", "/exit", "quit", "exit", "bye", "goodbye", "bye baymaxz", "goodbye baymaxz", "good night", "goodnight"}
 
@@ -19,6 +21,12 @@ def say(text: str) -> None:
                for first, paragraph in ((index == 0, paragraph) for index, paragraph in enumerate(paragraphs))]
     print("\n\n".join(wrapped))
 
+
+
+def _speak(voice_out: VoiceOutput, text: str) -> None:
+    problem = voice_out.speak(text)
+    if problem:
+        print(f"        [{problem}]")
 
 
 def main() -> None:
@@ -33,19 +41,26 @@ def main() -> None:
     help_details = f"[Help: emergency {settings.emergency_contact} | support {settings.crisis_contact}]"
     conversation = Conversation(settings, GeminiBrain(settings), SavedMemory())
     memory_commands = MemoryCommands(conversation)
+    voice = VoiceInput(settings.whisper_model)
+    voice_out = VoiceOutput(settings.voice_name, settings.voice_rate, settings.voice_volume, on=settings.speak_replies)
 
     print("Baymaxz is a wellbeing companion, not a medical provider. It can miss an emergency.")
     print("What you type is sent to Google Gemini, except messages its local safety check handles.")
     print("On Gemini's free tier, people may review it, so leave out names and private details.")
+    print("Speech is turned into text on this computer. Only the words are sent, and no audio is kept.")
+    if voice_out.on:
+        print(PRIVACY_NOTE)
     print(memory_commands.status())
-    print("Type /help for help contacts, /memory for what is saved, or /quit to leave.")
+    print("Type /help for help contacts, /talk to speak, /speak off to stop spoken replies, /memory for what is saved, or /quit to leave.")
     if settings.missing_help_settings:
         print(f"\nWARNING: please add {' and '.join(settings.missing_help_settings)} to .env.")
     if settings.emergency_number_looks_personal:
         print("\nWARNING: BAYMAXZ_EMERGENCY_NUMBER in .env looks like a personal phone number, so Baymaxz will say")
         print("\"your local emergency number\" instead. Please correct it.")
     print()
-    say(conversation.greet())
+    greeting = conversation.greet()
+    say(greeting)
+    _speak(voice_out, greeting)
 
     while True:
         try:
@@ -57,6 +72,14 @@ def main() -> None:
             continue
         if message.lower() == "/help":
             print(help_details)
+            continue
+        if message.lower() == "/talk":
+            message = listen(voice, input_fn=input)  # the words heard, then handled exactly like typed text
+            if not message:
+                continue
+        if message.lower() in ("/speak on", "/speak off"):
+            voice_out.on = message.lower() == "/speak on"
+            print(SPEAK_ON_NOTE if voice_out.on else SPEAK_OFF_NOTE)
             continue
         if message.lower().rstrip(".!") in GOODBYES:
             if conversation.urgent_help_needed:
@@ -71,6 +94,7 @@ def main() -> None:
             continue
         reply = conversation.respond(message)
         say(reply.text)
+        _speak(voice_out, reply.text)
         for note in reply.saved_notes:
             print(f"        [Your saved note, not sent to Gemini: {note}]")
         if reply.memory_line:

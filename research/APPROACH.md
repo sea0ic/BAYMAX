@@ -170,6 +170,21 @@
 - **Checked:** no old name remains in the repository, and 316 offline tests pass.
 - **Not yet done:** the `.git` history still holds the old name. Nothing was committed or pushed.
 
+### 21. Phase 3: talking instead of typing
+
+- **Built** (30 December 2026): `/talk` records from the default microphone while you speak, stops when you press Enter (push-to-talk), turns the audio into text with `faster-whisper` on this computer, shows "[I heard: ...]", then handles the words exactly as typed text. The audio is kept in memory only and is never saved or sent.
+- **Decisions, for the owner to change:** push-to-talk by Enter rather than a wake word, because a wake word would listen all the time. The model is `small` at int8 (set with `BAYMAXZ_WHISPER_MODEL`). The heard words are sent at once, without a confirm step, so a wrong transcript is shown but can already have been sent. A confirm step would be safer if mishearing turns out to be common.
+- **Tested:** 11 offline tests (`tests/test_voice_input.py`) use stand-ins for the microphone and the model. A real check with a spoken sentence from the Windows voice gave the exact text, on the first run after a download of about 1 minute, and about 12 seconds on a warm run. The 12 seconds is too slow for the natural conversation Phase 5 wants, so speed needs work there.
+- **Not tested:** a live microphone recording by the owner, and speech with background noise, accents or a cold.
+
+### 22. Phase 4: Baymaxz speaks
+
+- **Built** (30 December 2026): each reply is read aloud with `edge-tts` in the voice `en-GB-SoniaNeural`, slightly slower than normal (`-10%`), after a short pause so the first word is not clipped. `/speak on` and `/speak off` switch it, and `.env` sets the voice, speed, volume and whether it starts on.
+- **Privacy:** the text of each spoken reply goes to Microsoft, as DESIGN.md, section 5 already records. The program says so once at the start, and says so when it is on. The audio is played and not saved. Saved notes the person raised are never spoken, because they are not part of the reply.
+- **Decisions, for the owner to change:** the voice waits until the speech is finished before you can type again. Interrupting it is Phase 5. Speech is decoded with `soundfile`, which needs no separate ffmpeg install.
+- **Tested:** 9 offline tests (`tests/test_voice_output.py`) cover the settings sent, the pause, off, empty text, a failed connection, an empty answer and bad settings. A live check made a real voice sample, decoded it and passed it to the player (stubbed), with no error.
+- **Not tested:** hearing it through the speakers, and a long reply's timing.
+
 ### The idea behind the memory plan
 
 The plan is in [PHASE2_MEMORY_PLAN.md](../docs/PHASE2_MEMORY_PLAN.md). It uses the main lesson from step 8: a protected fact is never sent to Gemini, instead of being sent with a request not to mention it. The parts and the flow are drawn in [MEMORY_FLOW.md](MEMORY_FLOW.md).
