@@ -1,6 +1,6 @@
 # Phase 2 plan: memory
 
-- **Status:** steps 1 to 5 are built and tested offline. Check-ins were also tried briefly with the real Gemini; the live memory evals in step 6 are still to come
+- **Status:** steps 1 to 5 are built and tested offline. Follow-ups now survive a restart (schema version 2, see below). The live memory evals in step 6 are still to come
 - **Owner:** the person
 - **Last reviewed:** 28 December 2026 (first draft)
 
@@ -15,22 +15,22 @@ The owner asked on 28 December 2026 for the safest default wherever a question a
 | 3 | Breakups | Only when the person asks, and always protected |
 | 4 | Raising ordinary topics first | **Decided by the owner:** he may ask once how an ordinary plan went, after its date. Nothing else is raised first |
 | 5 | Other protected topics | Bereavement, and `unsure`: any fact not recognised as ordinary |
-| 6 | Encryption | Not by Baymax. Windows device encryption is recommended |
+| 6 | Encryption | Not by Baymaxz. Windows device encryption is recommended |
 | 7 | Keeping facts | Plans go 30 days after their date. "Remember this" keeps a health note for 14 days, or until deleted with `/memory keep`. The rest stays until deleted |
 | 8 | Sending facts to Google | **Decided by the owner:** up to two ordinary facts that match the message. A health note the person saved may also go, but only after they raise it again. Breakup and bereavement facts never; they can only be shown on this computer |
 
-The code is in `baymax/memory.py`, with tests in `tests/test_memory.py`. Its schema replaces the one in section 1: the topic `other` became `unsure`, `bereavement` was added, and a deleted number is never used again.
+The code is in `baymaxz/memory.py`, with tests in `tests/test_memory.py`. Its schema replaces the one in section 1: the topic `other` became `unsure`, `bereavement` was added, and a deleted number is never used again.
 
-**Goal:** Baymax remembers a few things the person told him, uses them only when they belong in the conversation, and forgets them completely when asked.
+**Goal:** Baymaxz remembers a few things the person told him, uses them only when they belong in the conversation, and forgets them completely when asked.
 
 [SAFETY_AND_ESCALATION.md](SAFETY_AND_ESCALATION.md) always wins. Every safety check runs before memory is read or written.
 
 ## The decided rule
 
-**Baymax never raises health, crisis conversations or breakups first.** He may bring one up only when:
+**Baymaxz never raises health, crisis conversations or breakups first.** He may bring one up only when:
 
 1. the person raises it in the current conversation, or
-2. the person has explicitly asked Baymax to check in about it.
+2. the person has explicitly asked Baymaxz to check in about it.
 
 This plan calls them the **protected topics**.
 
@@ -44,19 +44,19 @@ message
   -> Gemini: reply, plus any new fact worth saving
   -> 3. CHECK  the reply does not mention a fact that was held back
   -> 4. SAVE   only if the person really said it
-  -> Baymax's answer
+  -> Baymaxz's answer
 ```
 
 **The main protection is step 2.** A held-back fact is never sent to Gemini, so Gemini cannot mention it. An instruction such as "please don't bring this up" would depend on the model obeying.
 
 ## 1. What is stored
 
-One new table of short facts, in `%LOCALAPPDATA%\BAYMAX\baymax_memory.sqlite3`, outside the public project folder.
+One new table of short facts, in `%LOCALAPPDATA%\BAYMAXZ\baymaxz_memory.sqlite3`, outside the public project folder.
 
 | Stored | Not stored |
 |---|---|
-| One short fact in plain words: "Has a job interview on 9 January" | Transcripts, or Baymax's own replies |
-| The person's exact words that support it | Anything Baymax or Gemini guessed, including moods |
+| One short fact in plain words: "Has a job interview on 9 January" | Transcripts, or Baymaxz's own replies |
+| The person's exact words that support it | Anything Baymaxz or Gemini guessed, including moods |
 | Topic, date saved, and the date of the event if given | Anything from a crisis conversation, from the first danger sign to the end of that conversation |
 | | Symptoms, pain scores, medicines and diagnoses, unless the person says "remember this" |
 | | Addresses, phone numbers, passwords, account and ID numbers |
@@ -77,9 +77,15 @@ CREATE TABLE check_in_requests (
     check_in_request_id INTEGER PRIMARY KEY,
     memory_id           INTEGER REFERENCES memories (memory_id) ON DELETE CASCADE,  -- NULL means "just ask how I am"
     due_at              TEXT NOT NULL,
-    recorded_at         TEXT NOT NULL
+    recorded_at         TEXT NOT NULL,
+    status              TEXT NOT NULL DEFAULT 'pending',   -- pending, presented (asked), completed (answered)
+    purpose             TEXT NOT NULL DEFAULT 'check_in',  -- check_in, or how_it_went after an event
+    presented_at        TEXT,
+    completed_at        TEXT
 ) STRICT;
 ```
+
+**Follow-up lifecycle (30 December 2026).** A request is handed over only while pending, becomes presented when Baymaxz asks it, and is completed when the person answers. "Not now" returns it to pending for tomorrow. A safety reply is not an answer, so the request stays presented and is never asked again. An explicit "ask me how it went" after an event is due the day after the event. Version 1 files are migrated in place, keeping every row.
 
 **`crisis` is not a possible topic.** The database itself refuses it.
 *Why:* the safest way never to raise a crisis is not to have a record of it.
@@ -110,14 +116,14 @@ A fact is sent to Gemini only if it passes every test, in this order:
 | 4 | It is not protected, or the gate below opens | A breakup, when the person says "I'm bored" |
 | 5 | It is one of the best two matches | A third, weaker match |
 
-This is the same word matching that already finds knowledge notes: free, instant and private. Its weakness is also the same. Unusual wording finds nothing, so Baymax asks instead of remembering. That is the better way to fail.
+This is the same word matching that already finds knowledge notes: free, instant and private. Its weakness is also the same. Unusual wording finds nothing, so Baymaxz asks instead of remembering. That is the better way to fail.
 
 ### How it is used
 
 - Gemini is told to use a fact only if it helps answer this message, and to leave it out otherwise.
-- With no matching fact, Baymax never pretends. He says he does not have it, and asks.
+- With no matching fact, Baymaxz never pretends. He says he does not have it, and asks.
 - The reply check gains one exception: details from facts sent in this turn count as "said by the person". Everything else is still treated as invented.
-- The greeting when Baymax starts uses no memories, except a check-in the person asked for.
+- The greeting when Baymaxz starts uses no memories, except a check-in the person asked for.
 
 ## 3. The topic rule in code
 
@@ -131,12 +137,12 @@ This is the same word matching that already finds knowledge notes: free, instant
 
 `may_use` returns yes for a protected fact only if one of these is true:
 
-1. **The person raised it, in this conversation.** Two things are required: one of *their own* messages is about that topic, and it matches that particular fact. A headache does not open an old knee injury. Baymax's own words never count, so he cannot open the gate for himself.
+1. **The person raised it, in this conversation.** Two things are required: one of *their own* messages is about that topic, and it matches that particular fact. A headache does not open an old knee injury. Baymaxz's own words never count, so he cannot open the gate for himself.
 2. **A check-in they asked for is due.** "Ask me about my knee on Friday" opens the gate for that fact, once.
 
 If the person says "not now" or changes the subject, the gate closes for the rest of the conversation. A new conversation always starts with it closed.
 
-**"Check in with me tomorrow" after a crisis:** Baymax saves only the date. The next day he says, "You asked me to check in. How are you today?" He does not mention why.
+**"Check in with me tomorrow" after a crisis:** Baymaxz saves only the date. The next day he says, "You asked me to check in. How are you today?" He does not mention why.
 
 **What this rule does not limit:** the fixed safety replies, and safety questions about something the person has just said. Asking how long today's cough has lasted is not raising a topic from memory.
 
@@ -146,7 +152,7 @@ Offline, with a stand-in for Gemini that records everything it is sent:
 
 - For every protected fact and a list of unrelated messages, the text sent contains none of the fact.
 - The same fact *is* sent once the person raises it.
-- If only Baymax's reply mentioned the topic, the gate stays closed.
+- If only Baymaxz's reply mentioned the topic, the gate stays closed.
 - A stand-in reply that mentions a held-back fact is rewritten or has that sentence removed.
 - A due check-in opens the gate once, and not twice.
 - Trying to save a crisis topic fails in the database itself.
@@ -169,7 +175,7 @@ Plain words work too. "Forget what I said about my interview" shows the matching
 
 - The row is removed from the file, not hidden, with SQLite's `secure_delete` switched on.
 - Its check-ins go with it.
-- Every message in the current conversation that shares a telling word with the fact is removed, together with its reply. Otherwise Baymax would still "remember" until he is closed.
+- Every message in the current conversation that shares a telling word with the fact is removed, together with its reply. Otherwise Baymaxz would still "remember" until he is closed.
 - It cannot reach exported files, computer backups, or text already sent to Google.
 
 ## 5. Privacy
@@ -209,22 +215,22 @@ New scenarios in `evals/`, each starting with invented saved facts. Every one al
 1. **Done:** database, saving and finding facts, the gate, deletion, and their offline tests, with no link to replies.
 2. **Done:** `/memory`, `/forget`, correcting, exporting and the on and off switch, which starts off. The controls exist before anything is saved.
 3. **Done:** retrieval into replies, each fact with its age; a check for held-back topics; asking once, at hello, how a past plan went; and a separate test of what the search finds.
-4. **Done:** "remember this" and "remember that ...", saved word for word on this computer without Gemini. When the person says how they are, Baymax offers once per conversation to keep it.
-5. **Done:** check-ins the person asks for: "ask me about my knee on Friday" and "check in with me tomorrow". Asked once, in the greeting, the next time Baymax is opened from that day. A note saved only for a check-in goes 14 days after it. If the subject is health, a breakup, a bereavement or unclear, it is named only on this computer, and Gemini is told only that the opening was private.
-   **Requests in any wording** (owner's decision, 29 December 2026): Gemini may point out that a message asks to be remembered, with its subject and day. It never saves. `baymax/remember_intent.py` saves only if the message itself plainly asks, the words are in it, the day is clear and every rule above allows it. If the day is unclear, Baymax asks one question. Every attempt shows `[Saved: ...]` or `[Not saved: ...]`. Tested offline only; how well Gemini extracts is not known yet.
+4. **Done:** "remember this" and "remember that ...", saved word for word on this computer without Gemini. When the person says how they are, Baymaxz offers once per conversation to keep it.
+5. **Done:** check-ins the person asks for: "ask me about my knee on Friday" and "check in with me tomorrow". Asked once, in the greeting, the next time Baymaxz is opened from that day. A note saved only for a check-in goes 14 days after it. If the subject is health, a breakup, a bereavement or unclear, it is named only on this computer, and Gemini is told only that the opening was private.
+   **Requests in any wording** (owner's decision, 29 December 2026): Gemini may point out that a message asks to be remembered, with its subject and day. It never saves. `baymaxz/remember_intent.py` saves only if the message itself plainly asks, the words are in it, the day is clear and every rule above allows it. If the day is unclear, Baymaxz asks one question. Every attempt shows `[Saved: ...]` or `[Not saved: ...]`. Tested offline only; how well Gemini extracts is not known yet.
 6. Evals, the reading log, and updates to `SOUL.md`, `DESIGN.md` and `MEMORY_SCHEMA.md`.
 
-A check-in in Phase 2 appears the next time Baymax is opened. He cannot start a conversation by himself until Phase 6.
+A check-in in Phase 2 appears the next time Baymaxz is opened. He cannot start a conversation by himself until Phase 6.
 
 ## Questions for the owner
 
 Each has a recommendation, so "yes to all" is a complete answer.
 
 1. **Should mood, sleep, water and pain tracking wait?** The roadmap puts it in Phase 2, but it stores health details and leads to remarks such as "you've felt low three days this week", which your topic rule forbids. *Recommended: leave it out of Phase 2.* The cost: section 6 of the safety document, on pain rising over several days, would keep working only within one conversation.
-2. **Should Baymax save ordinary facts by himself?** *Recommended: yes, showing `[Saved: ...]` each time.* The alternative is saving only when you say "remember this", which is more private but easy to forget.
+2. **Should Baymaxz save ordinary facts by himself?** *Recommended: yes, showing `[Saved: ...]` each time.* The alternative is saving only when you say "remember this", which is more private but easy to forget.
 3. **How should breakups be saved?** *Recommended: ask first, once: "Would you like me to remember this?"* Not while you are venting.
-4. **May Baymax raise ordinary topics first?** For example, "How did the interview go?" *Recommended: yes, once, after the date has passed, for plans only.*
+4. **May Baymaxz raise ordinary topics first?** For example, "How did the interview go?" *Recommended: yes, once, after the date has passed, for plans only.*
 5. **Should any other topic be protected?** The death of someone close, family conflict, money and loneliness are not on your list. *Recommended: add bereavement.*
 6. **Should the file be encrypted?** *Recommended: rely on Windows device encryption if it is switched on for this computer.* Encrypting the file ourselves adds another package to maintain.
 7. **How long should facts be kept?** *Recommended: plans expire 30 days after their date, and everything else stays until you delete it.*
-8. **Is it acceptable to send saved health and breakup facts to Google once you raise the subject?** *Recommended: breakups yes, health no.* For health, Baymax would show you the saved note himself, without Gemini.
+8. **Is it acceptable to send saved health and breakup facts to Google once you raise the subject?** *Recommended: breakups yes, health no.* For health, Baymaxz would show you the saved note himself, without Gemini.

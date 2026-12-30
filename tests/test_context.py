@@ -2,10 +2,10 @@
 
 import unittest
 
-from baymax.conversation import Conversation
-from baymax.gemini_brain import BrainReply
-from baymax.local_safety_check import SafetyLevel, check_message, is_clearly_a_symptom
-from baymax.modes import MODES_GEMINI_CHOOSES, Mode
+from baymaxz.conversation import Conversation
+from baymaxz.gemini_brain import BrainReply
+from baymaxz.local_safety_check import SafetyLevel, check_message, is_clearly_a_symptom
+from baymaxz.modes import MODES_GEMINI_CHOOSES, Mode
 from tests.test_conversation import SETTINGS, StandInBrain
 
 CLEAR = ("My head hurts", "I have a cough", "I feel sick", "my tummy aches", "I have a cold", "I'm in pain", "The pain is back", "I'm really sore", "It hurts when I bend", "My knee is painful", "I've got a pain in my neck",

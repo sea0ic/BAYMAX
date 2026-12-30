@@ -1,7 +1,7 @@
 """Fixed safety replies. They work offline and never use a language model."""
 
-from baymax.local_safety_check import SafetyLevel
-from baymax.settings import Settings
+from baymaxz.local_safety_check import SafetyLevel
+from baymaxz.settings import Settings
 
 
 def safety_reply(level: SafetyLevel, settings: Settings, pain_score: int | None = None,

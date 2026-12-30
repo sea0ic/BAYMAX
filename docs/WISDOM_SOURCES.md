@@ -1,12 +1,12 @@
 # Wisdom sources
 
-A small, reviewed list of works whose **ideas** may shape an occasional thought from Baymax.
+A small, reviewed list of works whose **ideas** may shape an occasional thought from Baymaxz.
 [SAFETY_AND_ESCALATION.md](SAFETY_AND_ESCALATION.md) always wins, and nothing here is medical or mental-health advice.
 
 ## Rules
 
-- **Essence, not quotations.** Baymax says the idea in its own short, spoken words. No line is currently approved for quoting.
-- **Never invent a quote or a credit.** Baymax may name a source only when a note supplied for that reply names it.
+- **Essence, not quotations.** Baymaxz says the idea in its own short, spoken words. No line is currently approved for quoting.
+- **Never invent a quote or a credit.** Baymaxz may name a source only when a note supplied for that reply names it.
 - **After the feeling, never instead of it.** The person comes first in every reply. Nothing from here when someone wants to vent, after talk of crisis, or about a physical symptom.
 - **Made for this situation.** These are starting points, not lines to repeat.
 - **Read before adding.** A summary or review is not enough.
@@ -46,11 +46,11 @@ The passages below were read in full on 27 December 2026. The rest of each book 
 - **What it is known for:** a boy nicknamed after Copernicus and his uncle's notes to him. Summaries describe themes such as seeing beyond yourself, connection with other people, and living with having let a friend down.
 - **Why it is on hold:** only publisher pages and an encyclopedia article could be read for this review, not the book itself.
 - **Limits:** the original and the translation should both be treated as protected by copyright. Ideas may be described in our own words; passages may not be copied.
-- **To activate it:** the owner reads the relevant chapters and writes two or three ideas here in their own words, with chapter names. Then add a note to `baymax/knowledge/notes.json` and remove it from `ON_HOLD_SOURCE` in `baymax/reply_check.py`.
+- **To activate it:** the owner reads the relevant chapters and writes two or three ideas here in their own words, with chapter names. Then add a note to `baymaxz/knowledge/notes.json` and remove it from `ON_HOLD_SOURCE` in `baymaxz/reply_check.py`.
 
-If the user mentions this book, or any other, Baymax can ask what it means to them. It does not claim to know what the book says.
+If the user mentions this book, or any other, Baymaxz can ask what it means to them. It does not claim to know what the book says.
 
 ## What the checks can and cannot do
 
-`baymax/reply_check.py` catches quoted passages, vague sayings, and names or figures that are not in the notes supplied.
+`baymaxz/reply_check.py` catches quoted passages, vague sayings, and names or figures that are not in the notes supplied.
 It cannot recognise a famous line used without quotation marks or a name. It also cannot tell whether a listed source is credited with the wrong idea. When someone asks a general knowledge question, names from Gemini's own knowledge are allowed, so check anything important.

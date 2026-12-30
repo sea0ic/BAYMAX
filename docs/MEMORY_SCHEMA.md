@@ -2,7 +2,7 @@
 
 **On hold (28 December 2026).** These tables are not built: tracking is left out of Phase 2. What is built is described in [PHASE2_MEMORY_PLAN.md](PHASE2_MEMORY_PLAN.md).
 
-Design only. The database is at `%LOCALAPPDATA%\BAYMAX\baymax_memory.sqlite3`.
+Design only. The database is at `%LOCALAPPDATA%\BAYMAXZ\baymaxz_memory.sqlite3`.
 
 ## Principles
 

@@ -8,7 +8,7 @@ import re
 from dataclasses import dataclass
 from enum import StrEnum
 
-from baymax.local_safety_check import normalise
+from baymaxz.local_safety_check import normalise
 
 
 class Mode(StrEnum):
@@ -68,7 +68,7 @@ ASKS_FOR_HELP = re.compile(
     r"\bwhy (?:do|does|cant|am|is) (?:i|this|it) (?:always |keep |keeps |still |never )*\w+|\bhow (?:do|can|should) i (?:stop|deal|cope|get|start|move|fix|handle|make|stick|stay)\b|\b(?:need|want|any) (?:some |your )?(?:advice|help with)\b")
 ABOUT_THEMSELVES = re.compile(r"\b(?:i|im|ive|id|my|we|our|(?<!tell )(?<!teach )(?<!to )me)\b")
 
-_OPENING = r"(?:^|[.!?,] )(?:(?:hey|hi|so|ok|okay|baymax|and|but|also|quick question|random question)[,:]? )*(?:(?:can|could|would|will) you )?(?:please )?"
+_OPENING = r"(?:^|[.!?,] )(?:(?:hey|hi|so|ok|okay|baymaxz|and|but|also|quick question|random question)[,:]? )*(?:(?:can|could|would|will) you )?(?:please )?"
 # "Why is he like this?" and "what's up?" look like questions about the world, but they are not.
 _NOT_THE_WORLD = (
     r"(?! (?:he|she|they|him|her|them|this|that|it|its|you|your|up|new|wrong|going on|happening|life|everything|everyone|everybody|nobody|the point|the matter)\b)")

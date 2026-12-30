@@ -1,13 +1,13 @@
 """Understand "ask me about my knee on Friday" and "check in with me tomorrow", on this computer.
 
-Baymax cannot start a conversation, so a check-in appears in his greeting the next time he is opened on or after that day.
+Baymaxz cannot start a conversation, so a check-in appears in his greeting the next time he is opened on or after that day.
 """
 
 import re
 from dataclasses import dataclass
 from datetime import date, timedelta
 
-from baymax.memory import find_date
+from baymaxz.memory import find_date
 
 WHICH_DAY = "Which day? For example: check in with me on Friday. Or: ask me about my interview tomorrow."
 ONE_AT_A_TIME = "I can only check in once each time you ask, so please name one day. For example: check in with me on Friday."
@@ -23,12 +23,14 @@ WHEN = (
     rf"(?:on )?\d{{4}}-\d{{2}}-\d{{2}}|(?:on )?(?:the )?\d{{1,2}}(?:st|nd|rd|th)?(?: of)? (?:{_MONTH})(?: \d{{4}})?|(?:on )?(?:{_MONTH}) \d{{1,2}}(?:st|nd|rd|th)?(?:,? \d{{4}})?)")
 _WHEN_AT_THE_END = re.compile(rf"(?:^|\s){WHEN}$", re.I)
 _WHEN_AT_THE_START = re.compile(rf"^{WHEN}(?=\s|$)", re.I)
-_POLITE = r"^(?:(?:hey|hi|ok|okay|and|so|baymax|please|can you|could you|will you|would you|yes|yeah|i want you to|i need you to|i'd like you to|i would like you to),? )*"
+_POLITE = r"^(?:(?:hey|hi|ok|okay|and|so|baymaxz|please|can you|could you|will you|would you|yes|yeah|i want you to|i need you to|i'd like you to|i would like you to),? )*"
 # "Remember about my interview" is someone hoping to be asked about it. Without a day, that means the next time.
 _WANTS_TO_BE_ASKED = re.compile(
     _POLITE + r"(?:(?:remember|don't forget|dont forget) to (?P<verb>ask me|check (?:back )?(?:in )?(?:with|on) me)|(?:remember|don't forget|dont forget|remind me) (?=about ))\s*(?P<rest>.*)$", re.I | re.S)
 _REQUEST = re.compile(_POLITE + r"(?P<verb>check (?:back )?(?:in )?(?:with|on) me|ask me)\b[,:]?\s*(?P<rest>.*)$", re.I | re.S)
 SOME_OTHER_DAY = re.compile(r"\b(?:later|soon|sometime|someday|after|when|before|once|until)\b", re.I)  # a day was meant, but not one we can read
+# "Ask me how it went" asks about an event that has happened, so it is asked the day after the event.
+HOW_IT_WENT = re.compile(r"\bhow\b[^.!?]{0,30}?\b(?:went|goes)\b|\bhow (?:did|does) (?:it|that|everything) go\b", re.I)
 REPEATS = re.compile(r"\b(?:every|each|daily|weekly|regularly|always)\b", re.I)
 HOW_I_AM = re.compile(r"^(?:(?:about|on|to see|and ask|and see) )?how (?:i am|i'm|im|i feel|i'm feeling|im feeling|i am feeling|i'm doing|im doing|i am doing|things are|things are going|it's going|its going)(?: doing| feeling)?$", re.I)
 _ABOUT = re.compile(r"^(?:about|regarding) (?P<subject>.+)$", re.I | re.S)

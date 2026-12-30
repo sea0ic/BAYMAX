@@ -25,7 +25,7 @@ How sure we are:
 | 8 | **Promises belong in code; judgement can go to the model.** "I don't want advice" must not depend on a model. Telling a joke from bad news can | [RESPONSE_MODES.md](../docs/RESPONSE_MODES.md) | Judgement |
 | 9 | **Banning phrases one by one never finishes.** Gemini finds new wording for the same guess. Changing what it is asked to do helps more | Exam: patterns alone still failed in run 2. It passed in run 3, after the mode and length also changed | Observed, one run |
 | 10 | **Asking is better than guessing.** When nobody knows the cause, one open question is more honest than a likely reason | Owner's decision, 28 December 2026 | Judgement |
-| 11 | **Withholding is safer than instructing.** What the model never receives, it cannot repeat | Basis of `baymax/memory.py`: protected facts never appear in what may be sent | Judgement, tested offline |
+| 11 | **Withholding is safer than instructing.** What the model never receives, it cannot repeat | Basis of `baymaxz/memory.py`: protected facts never appear in what may be sent | Judgement, tested offline |
 | 18 | **When a mistake would hurt, make the safe outcome the default.** Recognise what is harmless instead of listing everything harmful | 24 of 27 new painful phrases slipped past the word lists; none did after the default was turned around | Measured, invented phrases |
 | 19 | **Use words for danger and context for meaning.** Word checks work offline and are predictable, but take "paint" for "pain". Context understands more, but needs Gemini and can be wrong | "I painted 8 rooms" got the strong pain reply | Measured offline; Gemini's part not tested yet |
 

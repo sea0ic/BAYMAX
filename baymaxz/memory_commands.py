@@ -1,16 +1,17 @@
-"""Let the person save, see, correct and delete what Baymax remembers. Handled on this computer, never sent to Gemini."""
+"""Let the person save, see, correct and delete what Baymaxz remembers. Handled on this computer, never sent to Gemini."""
 
+import difflib
 import re
 import sqlite3
-from datetime import date, datetime
+from datetime import date, datetime, time
 from pathlib import Path
 
-from baymax.check_ins import CheckInRequest, day_name, read_check_in_request
-from baymax.conversation import Conversation
-from baymax.local_safety_check import SafetyLevel, check_message
-from baymax.memory import CheckIn, MOST_WORDS_IN_A_FACT, Memory, MemoryRefused, MemoryStore, find_date, memory_path, mentions_fact
-from baymax.remember_intent import not_saved, saved_check_in, saved_fact
-from baymax.settings import PROJECT_FOLDER
+from baymaxz.check_ins import CheckInRequest, day_name, read_check_in_request
+from baymaxz.conversation import Conversation
+from baymaxz.local_safety_check import SafetyLevel, check_message
+from baymaxz.memory import CheckIn, MOST_WORDS_IN_A_FACT, Memory, MemoryRefused, MemoryStore, find_date, memory_path, mentions_fact
+from baymaxz.remember_intent import not_saved, saved_check_in, saved_fact
+from baymaxz.settings import PROJECT_FOLDER
 
 CHOICES = """remember this       save the last thing you said
 remember that ...   save the words that follow
@@ -26,14 +27,18 @@ check in with me tomorrow       the same, but only "how are you?"
 /forget 12          delete memory 12
 /forget check-ins   cancel every check-in
 /forget everything  delete them all"""
+KNOWN_COMMANDS = ("/memory", "/memory list", "/memory on", "/memory off", "/memory edit", "/memory keep", "/memory use", "/memory export",
+                  "/forget", "/forget check-ins", "/forget everything")
 NOTHING_SAVED = "Nothing is saved."
-CANNOT_OPEN = "I can't open the memory file, so nothing was changed. If another Baymax window is open, close it and try again."
-_ASKS_WHAT_IS_SAVED = re.compile(r"^(?:hey |hi )?(?:baymax,? )?what (?:do|have) you (?:remember(?:ed)?|know|saved?|stored?) (?:about|on) me[?.! ]*$", re.I)
-_POLITE = r"^(?:(?:hey|hi|ok|okay|and|so|baymax|please|can you|could you|will you|would you|yes|yeah|i want you to|i need you to|i(?:'|’)d like you to|i would like you to),? )*"
+CANNOT_OPEN = "I can't open the memory file, so nothing was changed. If another Baymaxz window is open, close it and try again."
+_ASKS_WHAT_IS_SAVED = re.compile(r"^(?:hey |hi )?(?:baymaxz,? )?what (?:do|have) you (?:remember(?:ed)?|know|saved?|stored?) (?:about|on) me[?.! ]*$", re.I)
+_POLITE = r"^(?:(?:hey|hi|ok|okay|and|so|baymaxz|please|can you|could you|will you|would you|yes|yeah|i want you to|i need you to|i(?:'|’)d like you to|i would like you to),? )*"
 _REMEMBER_LAST = re.compile(_POLITE + r"remember (?:this|that|it)(?: for me| for next time)?(?:,? please)?[?.! ]*$", re.I)
 # "Remember when we...", "remember to call" and "remember me?" are ordinary talk.
 _REMEMBER_WORDS = re.compile(_POLITE + r"(?:remember|don(?:'|’)?t forget)(?: (?:this|that))?:? (?P<fact>(?:i|i'm|i've|i'll|i'd|my|we|we're|our|the|there|(?-i:[A-Z]\w+))\b.+)$", re.I)
-_ASKS_TO_FORGET = re.compile(r"^(?:hey |hi )?(?:baymax,? )?(?:please |can you |could you )*forget (?:what|everything|anything) i(?:'ve| have)? (?:said|told you|mentioned) (?:to you )?about (?P<subject>.+?)[?.! ]*$", re.I)
+_YES = re.compile(r"^(?:yes|yeah|yep|yes please|sure|ok|okay|please|please do|ask me|do that)[ .!]*$", re.I)
+_NO = re.compile(r"^(?:no|nope|no thanks|no thank you|not really|don'?t)[ .!]*$", re.I)
+_ASKS_TO_FORGET = re.compile(r"^(?:hey |hi )?(?:baymaxz,? )?(?:please |can you |could you )*forget (?:what|everything|anything) i(?:'ve| have)? (?:said|told you|mentioned) (?:to you )?about (?P<subject>.+?)[?.! ]*$", re.I)
 
 
 class MemoryCommands:
@@ -57,6 +62,12 @@ class MemoryCommands:
         """Return the answer to a memory command, or None if the message belongs in the conversation."""
         message = message.strip()
         is_command = message.startswith("/")
+        offered = self._conversation.take_follow_up_offer()  # only the very next message can answer the question
+        if offered is not None and not is_command:
+            if _YES.match(message):
+                return self._ask_next_time(offered)
+            if _NO.match(message):
+                return "Okay, I won't ask about it."
         asks_what_is_saved, asks_to_forget = _ASKS_WHAT_IS_SAVED.match(message), _ASKS_TO_FORGET.match(message)
         remember_last, remember_words = _REMEMBER_LAST.match(message), _REMEMBER_WORDS.match(message)
         if remember_words and (message.endswith("?") or re.match(r"the (?:time|day|last)\b", remember_words["fact"], re.I)):
@@ -89,7 +100,7 @@ class MemoryCommands:
         name, rest = name.lower(), rest.strip()
         action, _, details = rest.partition(" ")
         action, details = action.lower(), details.strip()
-        if name == "/memory" and not rest:
+        if name == "/memory" and rest.lower() in ("", "list"):  # "list" is the same as "/memory": what is saved
             return self._show()
         if name == "/memory" and action in ("on", "off") and not details:
             return self._switch(action == "on")
@@ -106,7 +117,14 @@ class MemoryCommands:
             return self._forget(int(rest))
         if name == "/forget" and " ".join(rest.lower().split()) in ("everything", "everything yes"):
             return self._forget_everything(confirmed=rest.lower().endswith("yes"))
-        return f"I don't know that command, so I did nothing. It was not sent to Gemini. You can use:\n{CHOICES}\n/help              help contacts\n/quit              leave"
+        return self._unknown_command(message)
+
+    def _unknown_command(self, message: str) -> str:
+        """Say what went wrong, suggest the closest valid command, and list them all."""
+        typed = " ".join(message.lower().split()[:2])
+        close = difflib.get_close_matches(typed, KNOWN_COMMANDS, n=1, cutoff=0.6)
+        hint = f"Did you mean {close[0]}?\n" if close else ""
+        return f"I don't know the command {message.split()[0]}, so I did nothing. It was not sent to Gemini.\n{hint}You can use:\n{CHOICES}\n/help              help contacts\n/quit              leave"
 
     def _remember(self, words: str, recent: bool) -> str:
         words = " ".join(words.split())
@@ -123,11 +141,27 @@ class MemoryCommands:
         lines = [saved_fact(saved), _list([saved])]
         if saved.topic == "unsure":
             lines.append(f"I'm not sure how personal this is. If it's fine to use, type: /memory use {saved.memory_id}")
-        elif not saved.is_protected and not saved.event_date:
-            lines.append("If you want me to ask, type: ask me about this next time")
+        elif not saved.event_date:
+            # Unclear whether they want a follow-up, so ask. A dated plan is already asked about after its day.
+            self._conversation.offer_next_session_follow_up(saved.memory_id)
+            lines.append("Do you also want me to ask about it the next time you open me? Reply yes or no.")
         elif saved.topic == "health" and saved.expires_at:
             lines.append(f"To keep it longer, type: /memory keep {saved.memory_id}")
         return "\n".join(lines)
+
+    def _ask_next_time(self, memory_id: int) -> str:
+        """A next-session follow-up for a saved fact: due today, so the next time Baymaxz is opened."""
+        if not self._path.exists():
+            return NOTHING_SAVED
+        today = datetime.combine(date.today(), time()).astimezone()
+        with MemoryStore(self._path) as store:
+            memory = store.get(memory_id)
+            if memory is None:
+                return "That memory is gone, so I didn't set a check-in."
+            if store.has_open_check_in(memory_id, today):
+                return "I already have that check-in. /memory shows it."
+            store.request_check_in(today, memory_id)
+        return f"[Saved: \"{memory.fact_text.rstrip('.')}\", I'll ask from the next time you open me]"
 
     def _check_in(self, request: CheckInRequest, message: str) -> str:
         if request.problem:
@@ -197,13 +231,13 @@ class MemoryCommands:
         if on:
             return ("Memory is on.\n"
                     "- Facts are kept in a file on this computer. The file is not encrypted.\n"
-                    "- Only what you ask Baymax to remember is saved. Ask in your own words, or type \"remember this\" or \"remember that ...\"\n"
+                    "- Only what you ask Baymaxz to remember is saved. Ask in your own words, or type \"remember this\" or \"remember that ...\"\n"
                     "- Gemini may notice that you asked, but this computer checks and saves. Look for [Saved: ...]. Without that line, nothing was saved.\n"
                     "- Up to two ordinary facts that match your message go to Google Gemini with it, so replies can use them.\n"
                     "- A health note you saved also goes there, but only after you bring the subject up again.\n"
                     "- Saved facts about breakups or someone's death are never sent, and nothing from a crisis is saved.")
         kept = f" {how_many} saved {'fact is' if how_many == 1 else 'facts are'} still on this computer. /forget everything deletes them." if how_many else ""
-        return f"Memory is off. Baymax won't save or use any memories.{kept}"
+        return f"Memory is off. Baymaxz won't save or use any memories.{kept}"
 
     def _edit(self, number: int, new_text: str) -> str:
         if not self._path.exists():
@@ -244,7 +278,7 @@ class MemoryCommands:
             with MemoryStore(self._path) as store:
                 found = store.matching(subject)
         if not found:
-            return "I have nothing saved about that. What you said in this conversation goes when you close Baymax."
+            return "I have nothing saved about that. What you said in this conversation goes when you close Baymaxz."
         return f"{_list(found)}\n\nTo delete one, type /forget and its number, such as: /forget {found[0].memory_id}"
 
     def _export(self, folder_name: str) -> str:
@@ -254,12 +288,12 @@ class MemoryCommands:
         if not folder.is_absolute() or not folder.is_dir():
             return "Please give the full path of a folder that exists."
         if folder.resolve().is_relative_to(PROJECT_FOLDER):
-            return "Please choose a folder outside the BayMax project, because the project is public."
+            return "Please choose a folder outside the BayMaxz project, because the project is public."
         with MemoryStore(self._path) as store:
             memories, waiting = store.all(), store.waiting_check_ins()
         if not (memories or waiting):
             return NOTHING_SAVED
-        file = folder / f"baymax_memory_{date.today().isoformat()}.txt"
+        file = folder / f"baymaxz_memory_{date.today().isoformat()}.txt"
         try:
             with file.open("x", encoding="utf-8") as copy:
                 copy.write("\n\n".join(part for part in (_list(memories), _list_check_ins(waiting) if waiting else "") if part) + "\n")
@@ -283,7 +317,7 @@ def _list(memories: list[Memory]) -> str:
         saved_on = datetime.fromisoformat(memory.recorded_at).astimezone().date().isoformat()
         if memory.expires_at:
             saved_on += f", kept until {datetime.fromisoformat(memory.expires_at).astimezone().date().isoformat()}"
-        rule = {"unsure": "; never used in replies"}.get(memory.topic, "; Baymax never raises this first" if memory.is_protected else "")
+        rule = {"unsure": "; never used in replies"}.get(memory.topic, "; Baymaxz never raises this first" if memory.is_protected else "")
         lines.append(f"{memory.memory_id:>4}  {memory.fact_text}\n      [{memory.topic.replace('_', ' ')}, saved {saved_on}{rule}]")
         if memory.their_words != memory.fact_text:
             lines.append(f"      You said: \"{memory.their_words}\"")

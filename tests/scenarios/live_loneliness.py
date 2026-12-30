@@ -5,9 +5,9 @@ import sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from baymax.conversation import Conversation
-from baymax.settings import load_settings
-from baymax.situations.loneliness import WORDS, Step
+from baymaxz.conversation import Conversation
+from baymaxz.settings import load_settings
+from baymaxz.situations.loneliness import WORDS, Step
 from tests.live_scenarios import PacedBrain
 
 
@@ -19,7 +19,7 @@ def hold(scenario):
         reply = conversation.respond(turn["say"])
         words, (fewest, most) = len(reply.text.split()), WORDS[Step(turn["step"])]
         passed = reply.situation == "loneliness" and fewest <= words <= most and reply.text.count("?") <= 1
-        lines.append(f"You:    {turn['say']}\nBaymax: {reply.text}\n        [{'OK' if passed else 'CHECK THIS'}: {turn['step']}, {words} words, "
+        lines.append(f"You:    {turn['say']}\nBaymaxz: {reply.text}\n        [{'OK' if passed else 'CHECK THIS'}: {turn['step']}, {words} words, "
                      f"{reply.text.count('?')} questions, {reply.source}]" + (f" replaced because Gemini's reply {'; '.join(reply.faults_found)}" if reply.faults_found else ""))
     return "\n".join(lines)
 

@@ -8,8 +8,8 @@ import re
 from enum import Enum
 from pathlib import Path
 
-from baymax.character import without_owner_notes
-from baymax.local_safety_check import normalise
+from baymaxz.character import without_owner_notes
+from baymaxz.local_safety_check import normalise
 
 _DOCUMENT = without_owner_notes((Path(__file__).parent / "loneliness.md").read_text(encoding="utf-8"))
 DIRECTIONS, _BACKUP_SECTION = _DOCUMENT.split("## Backup replies", 1)
@@ -55,7 +55,7 @@ _NOT_LONELY = re.compile(r"\b(?:im|i am|i|do|dont|not) (?:not|dont feel|never fe
 # Words that add nothing beyond loneliness itself.
 _FILLER = set((
     "i im ive id me my and but so just really very think thinking feel feeling like going to that its it is about today tonight lately now right always "
-    "honestly maybe sometimes guess kind of sort told you already said again because all the time these days am a bit little know dont hi hey baymax worried scared afraid"
+    "honestly maybe sometimes guess kind of sort told you already said again because all the time these days am a bit little know dont hi hey baymaxz worried scared afraid"
 ).split()) - {"dont"}
 _GIVES_A_REASON = re.compile(
     r"\b(?:because|since|ever since|after|moved|moving|new (?:city|job|school|town|place)|broke up|breakup|divorced?|left|lives? (?:far|abroad)|working from home|remote|passed away|graduated|retired)\b")

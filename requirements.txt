@@ -1,4 +1,4 @@
-# BAYMAX dependencies. Use Python 3.12.
+# BAYMAXZ dependencies. Use Python 3.12.
 # Exact versions, so the environment can be rebuilt the same way later.
 
 # Phase 0: load settings from the local .env file

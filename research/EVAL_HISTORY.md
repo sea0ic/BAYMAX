@@ -67,7 +67,7 @@ Some failures look too strict, such as "That's quite the sequence to leave someo
 ### The log
 
 The "Before and after" part of `reading_log.md` says its "After" replies are from the run above, but they are different replies. Because that part is kept by every run, they probably come from an earlier one.
-Its exam "After" also says "looking at the paper **today**", which nobody told Baymax. The checks now forbid that.
+Its exam "After" also says "looking at the paper **today**", which nobody told Baymaxz. The checks now forbid that.
 
 ## Template for the next run
 

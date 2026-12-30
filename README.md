@@ -1,10 +1,10 @@
-# BAYMAX
+# BAYMAXZ
 
-A calm, voice-first desktop companion for everyday well-being, inspired by Baymax from *Big Hero 6*. A personal, non-commercial learning project.
+A calm, voice-first desktop companion for everyday well-being, inspired by Baymaxz from *Big Hero 6*. A personal, non-commercial learning project.
 
-**BAYMAX is not a medical provider.** It does not diagnose, prescribe or handle emergencies. In an emergency, call your local emergency number.
+**BAYMAXZ is not a medical provider.** It does not diagnose, prescribe or handle emergencies. In an emergency, call your local emergency number.
 
-**Status:** Phase 1. You can type to Baymax in the terminal. Voice arrives in Phases 3 to 5.
+**Status:** Phase 1. You can type to Baymaxz in the terminal. Voice arrives in Phases 3 to 5.
 
 ## Set up (Windows PowerShell, with [uv](https://docs.astral.sh/uv/) installed)
 
@@ -25,17 +25,17 @@ Add your personal Gemini key to `.env`. Git ignores that file.
 
 Add `--test-gemini-key` to check the key with Google. This only asks for the list of models; it sends no conversation or health data.
 
-## Talk to Baymax
+## Talk to Baymaxz
 
 ```powershell
-.\.venv\Scripts\python.exe -m baymax
+.\.venv\Scripts\python.exe -m baymaxz
 ```
 
 Type `/help` for your help contacts and `/quit` to leave. Add `--show-source` to see where each reply came from, its response mode, and which reviewed knowledge notes were offered.
 
 Messages go to Google Gemini unless the local safety check handles them, and people may review free-tier content. Leave out names and private details.
 
-Memory is off until you type `/memory on`. Then type `remember this` to save the last thing you said, or `remember that ...`. `ask me about my interview on Friday` or `check in with me tomorrow` makes Baymax ask once, when you next open him from that day. You can also ask in your own words. Look for `[Saved: ...]`: without that line, nothing was saved. `/memory` shows what is saved and every command. Saving happens on this computer; matching facts are sent to Gemini with later messages.
+Memory is off until you type `/memory on`. Then type `remember this` to save the last thing you said, or `remember that ...`. `ask me about my interview on Friday` or `check in with me tomorrow` makes Baymaxz ask once, when you next open him from that day. You can also ask in your own words. Look for `[Saved: ...]`: without that line, nothing was saved. `/memory` shows what is saved and every command. Saving happens on this computer; matching facts are sent to Gemini with later messages.
 
 ## Test
 
@@ -53,14 +53,14 @@ The first takes under a second and sends nothing. The others send invented messa
 ## Documents
 
 - [DESIGN.md](DESIGN.md): personality, system prompt, privacy and decisions
-- [baymax/soul/SOUL.md](baymax/soul/SOUL.md) and [baymax/soul/VOICE.md](baymax/soul/VOICE.md): who Baymax is and how he speaks. Edit them, then restart Baymax
-- [docs/RESPONSE_MODES.md](docs/RESPONSE_MODES.md): the seven kinds of moment and how Baymax answers each
-- [baymax/situations/loneliness.md](baymax/situations/loneliness.md): how Baymax responds to loneliness
-- [docs/SAFETY_AND_ESCALATION.md](docs/SAFETY_AND_ESCALATION.md): when Baymax points to real help
+- [baymaxz/soul/SOUL.md](baymaxz/soul/SOUL.md) and [baymaxz/soul/VOICE.md](baymaxz/soul/VOICE.md): who Baymaxz is and how he speaks. Edit them, then restart Baymaxz
+- [docs/RESPONSE_MODES.md](docs/RESPONSE_MODES.md): the seven kinds of moment and how Baymaxz answers each
+- [baymaxz/situations/loneliness.md](baymaxz/situations/loneliness.md): how Baymaxz responds to loneliness
+- [docs/SAFETY_AND_ESCALATION.md](docs/SAFETY_AND_ESCALATION.md): when Baymaxz points to real help
 - [docs/TRUSTED_SOURCES.md](docs/TRUSTED_SOURCES.md): sources behind the design, and their limits
-- [docs/KNOWLEDGE_ARCHITECTURE.md](docs/KNOWLEDGE_ARCHITECTURE.md): what Baymax knows, how it is checked, and how it can grow
-- [docs/WISDOM_SOURCES.md](docs/WISDOM_SOURCES.md): books and thinkers Baymax may draw ideas from
-- [docs/PHASE2_MEMORY_PLAN.md](docs/PHASE2_MEMORY_PLAN.md): how Baymax's memory works, and what is built so far
+- [docs/KNOWLEDGE_ARCHITECTURE.md](docs/KNOWLEDGE_ARCHITECTURE.md): what Baymaxz knows, how it is checked, and how it can grow
+- [docs/WISDOM_SOURCES.md](docs/WISDOM_SOURCES.md): books and thinkers Baymaxz may draw ideas from
+- [docs/PHASE2_MEMORY_PLAN.md](docs/PHASE2_MEMORY_PLAN.md): how Baymaxz's memory works, and what is built so far
 - [docs/MEMORY_SCHEMA.md](docs/MEMORY_SCHEMA.md): proposed local database
 - [research/](research/README.md): how we approached problems, what we learned, and eval results over time
-- [baymax_plan.html](baymax_plan.html): ten-phase roadmap (open in a browser)
+- [baymaxz_plan.html](baymaxz_plan.html): ten-phase roadmap (open in a browser)

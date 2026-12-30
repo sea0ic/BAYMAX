@@ -4,11 +4,11 @@ import json
 import unittest
 from pathlib import Path
 
-from baymax.conversation import Conversation
-from baymax.gemini_brain import BrainReply
-from baymax.local_safety_check import SafetyLevel, check_message
-from baymax.situations import loneliness
-from baymax.situations.loneliness import Step
+from baymaxz.conversation import Conversation
+from baymaxz.gemini_brain import BrainReply
+from baymaxz.local_safety_check import SafetyLevel, check_message
+from baymaxz.situations import loneliness
+from baymaxz.situations.loneliness import Step
 from tests.test_conversation import SETTINGS, StandInBrain
 
 SCENARIOS = json.loads((Path(__file__).parent / "loneliness.json").read_text(encoding="utf-8"))

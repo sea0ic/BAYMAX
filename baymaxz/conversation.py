@@ -1,28 +1,29 @@
-"""Decide how Baymax answers: local safety first, then Gemini, then a check of the reply."""
+"""Decide how Baymaxz answers: local safety first, then Gemini, then a check of the reply."""
 
 import re
 from dataclasses import dataclass, replace
 
-from baymax import safety_replies
-from baymax.gemini_brain import EXAMPLE_LINES, BrainUnavailable
-from baymax.knowledge import find_notes, names_in, notes_for_prompt
-from baymax.local_safety_check import (
+from baymaxz import safety_replies
+from baymaxz.gemini_brain import EXAMPLE_LINES, BrainUnavailable
+from baymaxz.knowledge import find_notes, names_in, notes_for_prompt
+from baymaxz.local_safety_check import (
     PAIN_WORD, PHYSICAL_WORD, SafetyLevel, check_message, clearly_denies_crisis, is_clearly_a_symptom, normalise, says_they_are_safe)
-from baymax.memory import CheckIn, Recalled, is_worth_offering_to_remember, mentions_held_back
-from baymax import remember_intent
-from baymax.modes import (
+from baymaxz import memory
+from baymaxz.memory import CheckIn, Recalled, is_worth_offering_to_remember, mentions_held_back
+from baymaxz import remember_intent
+from baymaxz.modes import (
     ASKS_FOR_THOUGHTS, CHOOSING_GUIDANCE, CHOOSING_GUIDANCE_LITTLE_SAID, FRESH_NEWS_GUIDANCE, GUIDANCE, LITTLE_SAID_WORDS, MODES_GEMINI_CHOOSES, NEWS, UNKNOWN_CAUSE_GUIDANCE, WANTS_RESEARCH, WANTS_TO_BE_HEARD, WINDING_DOWN,
     Mode, asks_about_the_world, asks_for_help, asks_why_without_a_cause, choose_clear_mode, has_said_little, is_fresh_news, is_winding_down, words_for)
-from baymax.reply_check import (
+from baymaxz.reply_check import (
     GENERIC_VERDICT, GIVES_ADVICE, SAFE_FALLBACK_REPLY, USE_RARELY, AllowedSources, ReplyProblems, break_into_paragraphs, drop_mood_scale, find_reply_problems, keep_sentences, limit_questions, recites,
     remove_advice, remove_generic_verdicts, remove_problem_sentences, split_sentences, tidy_reply)
-from baymax.settings import Settings
-from baymax.situations import loneliness
+from baymaxz.settings import Settings
+from baymaxz.situations import loneliness
 
 MAXIMUM_REMEMBERED_MESSAGES = 60  # thirty exchanges, so patterns within a conversation stay visible
 MODEL_NOTICED_DANGER = re.compile(
     r"\b(?:suicid\w*|crisis line|helpline|ending your life|hurt(?:ing)? yourself|harm(?:ing)? yourself|emergency (?:services|number|help|room|care)|call an ambulance|urgent (?:care|help|medical))\b", re.I)
-REPLIES_BEFORE_RESEARCH = 2  # about something new, Baymax listens before he mentions any study
+REPLIES_BEFORE_RESEARCH = 2  # about something new, Baymaxz listens before he mentions any study
 WORDS_IN_A_REPEATED_LINE = 8
 WORDS_WITH_SUBSTANCE = 60
 WORDS_IN_A_SHORT_ANSWER = 3
@@ -71,20 +72,23 @@ class Draft:
         return len(self.problems.unsafe), len(self.problems.all), self.words_off_target
 
 
+SAFETY_SOURCES = ("local safety", "Gemini safety label, fixed reply")  # replies that are not an answer to a follow-up
+
+
 class Conversation:
     """One conversation. Nothing it holds is written to the memory file."""
 
     def __init__(self, settings: Settings, brain, saved_memory=None):
         self._saved_memory = saved_memory
         self._had_crisis = False
-        self._opened_with = ""  # the past plan or check-in Baymax asked about when he said hello
+        self._opened_with = ""  # the past plan or check-in Baymaxz asked about when he said hello
         self._private_opening = ""  # a check-in on a protected subject. Never sent to Gemini
         self._opening_may_be_physical = False
         self._notes_already_shown: set[int] = set()
         self._has_offered_to_remember = False
         self._last_message = ""
         self._heard_request: remember_intent.RememberIntent | None = None  # from Gemini, for the current message only
-        self._waiting_for_a_day: remember_intent.Decision | None = None  # Baymax asked "which day?"
+        self._waiting_for_a_day: remember_intent.Decision | None = None  # Baymaxz asked "which day?"
         self._settings = settings
         self._brain = brain
         self._history: list[tuple[str, str]] = []  # the only text that can be sent to Gemini
@@ -103,6 +107,8 @@ class Conversation:
         self._wants_to_be_heard = False
         self._replies_about_this = 0  # since the conversation, or a new piece of news, began
         self._asked_what_happens = False
+        self._presented_request_ids: list[int] = []  # follow-ups Baymaxz asked in the greeting, until the person answers
+        self._follow_up_offer: int | None = None  # memory number Baymaxz asked whether to follow up on, until the next message
 
     @property
     def last_message(self) -> str:
@@ -122,19 +128,20 @@ class Conversation:
         Written here, not by Gemini, so it is asked exactly once and a protected subject stays on this computer."""
         check_ins = self._saved_memory.take_due_check_ins() if self._saved_memory else []
         if check_ins:
+            self._presented_request_ids = [check_in.request_id for check_in in check_ins if check_in.request_id is not None]
             return self._greet_with(check_ins)
         plan = self._saved_memory.take_plan_to_ask_about() if self._saved_memory else None
         if not plan:
-            return "Hello, I'm Baymax. How are you today?"
+            return "Hello, I'm Baymaxz. How are you today?"
         self._opened_with = plan
         self._last_reply_had_question = True
-        return f"Hello, it's Baymax. You asked me to remember this: \"{plan.rstrip('.')}.\" How did it go?"
+        return f"Hello, it's Baymaxz. You asked me to remember this: \"{plan.rstrip('.')}.\" How did it go?"
 
     def _greet_with(self, check_ins: list[CheckIn]) -> str:
         self._last_reply_had_question = True
         memories = list({check_in.memory.memory_id: check_in.memory for check_in in check_ins if check_in.memory}.values())
         if not memories:
-            return "Hello, it's Baymax. You asked me to check in. How are you today?"
+            return "Hello, it's Baymaxz. You asked me to check in. How are you today?"
         subjects = [memory.fact_text.rstrip(".") for memory in memories]
         if any(memory.is_protected for memory in memories):
             self._private_opening = " ".join(subjects)
@@ -143,16 +150,38 @@ class Conversation:
         else:
             self._opened_with = "; ".join(subjects)
         quoted = " and ".join(f'"{subject}"' for subject in subjects)
-        greeting = f"Hello, it's Baymax. You asked me to check in about {quoted}. How are things with that now?"
+        if all(check_in.purpose == "how_it_went" for check_in in check_ins):
+            greeting = f"Hello, it's Baymaxz. Earlier you told me {quoted}. How did it go?"
+        else:
+            greeting = f"Hello, it's Baymaxz. You asked me to check in about {quoted}. How are things with that now?"
         self._last_reply = greeting  # so that a number given in answer to a question about pain counts as a pain score
         return greeting
 
     def respond(self, message: str) -> Reply:
         self._last_message = message
         reply = self._choose_reply(message)
+        self._settle_presented_follow_ups(message, reply)
         self._last_reply = reply.text
         self._last_reply_had_question = "?" in reply.text
         return reply
+
+    def _settle_presented_follow_ups(self, message: str, reply: Reply) -> None:
+        """The person answered what Baymaxz asked in the greeting: it is completed. "Not now" moves it to tomorrow.
+        A safety reply is not an answer, so it is left presented: it is never asked again, and never counted as done."""
+        if not self._presented_request_ids or self._saved_memory is None:
+            return
+        request_ids, self._presented_request_ids = self._presented_request_ids, []
+        if self.urgent_help_needed or reply.source in SAFETY_SOURCES:
+            return
+        self._saved_memory.settle_check_ins(request_ids, not_now=memory.declines(message))
+
+    def offer_next_session_follow_up(self, memory_id: int) -> None:
+        self._follow_up_offer = memory_id
+
+    def take_follow_up_offer(self) -> int | None:
+        """The memory Baymaxz asked about, for the very next message only."""
+        offer, self._follow_up_offer = self._follow_up_offer, None
+        return offer
 
     def _with_memory_line(self, message: str, reply: Reply) -> Reply:
         """Act on a request to remember, after every safety check. Danger never gets a line about memory."""

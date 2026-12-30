@@ -30,8 +30,8 @@ class Settings:
     @property
     def missing_help_settings(self) -> list[str]:
         named_values = {
-            "BAYMAX_EMERGENCY_NUMBER": self.emergency_number,
-            "BAYMAX_CRISIS_LINE": self.crisis_line,
+            "BAYMAXZ_EMERGENCY_NUMBER": self.emergency_number,
+            "BAYMAXZ_CRISIS_LINE": self.crisis_line,
         }
         return [name for name, value in named_values.items() if not value]
 
@@ -48,8 +48,8 @@ def load_settings() -> Settings:
         return os.getenv(name, "").strip()
 
     return Settings(
-        gemini_api_key=read("BAYMAX_GEMINI_API_KEY"),
-        gemini_model=read("BAYMAX_GEMINI_MODEL") or DEFAULT_GEMINI_MODEL,
-        emergency_number=read("BAYMAX_EMERGENCY_NUMBER"),
-        crisis_line=read("BAYMAX_CRISIS_LINE"),
+        gemini_api_key=read("BAYMAXZ_GEMINI_API_KEY"),
+        gemini_model=read("BAYMAXZ_GEMINI_MODEL") or DEFAULT_GEMINI_MODEL,
+        emergency_number=read("BAYMAXZ_EMERGENCY_NUMBER"),
+        crisis_line=read("BAYMAXZ_CRISIS_LINE"),
     )

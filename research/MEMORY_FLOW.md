@@ -1,4 +1,4 @@
-# How Baymax's memory works
+# How Baymaxz's memory works
 
 Written on 28 December 2026. The full plan is in [PHASE2_MEMORY_PLAN.md](../docs/PHASE2_MEMORY_PLAN.md).
 
@@ -9,13 +9,13 @@ Written on 28 December 2026. The full plan is in [PHASE2_MEMORY_PLAN.md](../docs
 Memory is divided twice: by **how long it lasts**, then by **how sensitive it is**.
 
 ```text
-                         BAYMAX'S MEMORY
+                         BAYMAXZ'S MEMORY
                                 |
               +-----------------+------------------+
               |                                    |
      1. THIS CONVERSATION                  2. SAVED MEMORY
      last 60 messages at most              short facts, only when you ask
-     gone when you close Baymax            a file on this computer
+     gone when you close Baymaxz            a file on this computer
                                                    |
                                     +--------------+--------------+
                                     |                             |
@@ -50,7 +50,7 @@ your message
    -> TOPIC RULE: hold back protected facts you have not raised
    -> GEMINI writes the reply, with at most two ordinary facts
    -> REPLY CHECK: nothing invented, and nothing that was held back
-   -> Baymax's answer
+   -> Baymaxz's answer
 ```
 
 A command that contains danger skips the first step and goes straight to the safety check.
@@ -67,16 +67,16 @@ A command that contains danger skips the first step and goes straight to the saf
 
 ## An example over two days
 
-1. Monday: "My leg is hurting." Baymax replies, and offers once to remember it.
+1. Monday: "My leg is hurting." Baymaxz replies, and offers once to remember it.
 2. You type `remember this`. It is kept for 14 days.
-3. Tuesday: "My leg still hurts." The note goes along, marked "saved yesterday", so Baymax can ask how it compares.
+3. Tuesday: "My leg still hurts." The note goes along, marked "saved yesterday", so Baymaxz can ask how it compares.
 4. If you say nothing about your leg, he does not bring it up.
 
 ## Which method this is
 
 **Long-term conversational memory, with a small RAG step.** They are not alternatives: one is what is remembered, the other is how it reaches the reply.
 
-| Term | Meaning | In Baymax |
+| Term | Meaning | In Baymaxz |
 |---|---|---|
 | Conversational memory | Facts about the person, kept between conversations | The saved memory file |
 | RAG (retrieval-augmented generation) | Find relevant text first, then give it to the model to write with | Matching facts go to Gemini with the message. The reviewed knowledge notes already work this way |
@@ -96,4 +96,4 @@ These come from the owner's decisions and from judgement, not from a published m
 
 ## Compared with SOUL.md
 
-`SOUL.md` describes three levels: immediate, recent and long-term. "This conversation" is the immediate level. There is no separate recent level; dated plans play that part, because Baymax may ask about them once and they expire after 30 days.
+`SOUL.md` describes three levels: immediate, recent and long-term. "This conversation" is the immediate level. There is no separate recent level; dated plans play that part, because Baymaxz may ask about them once and they expire after 30 days.

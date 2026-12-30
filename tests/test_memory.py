@@ -6,9 +6,9 @@ import unittest
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
-from baymax.memory import PROTECTED_TOPICS, MemoryRefused, MemoryStore, Recalled, choose_topic, find_date, memory_path
-from baymax.modes import Mode
-from baymax.settings import PROJECT_FOLDER
+from baymaxz.memory import PROTECTED_TOPICS, MemoryRefused, MemoryStore, Recalled, choose_topic, find_date, memory_path
+from baymaxz.modes import Mode
+from baymaxz.settings import PROJECT_FOLDER
 
 START = datetime(2027, 1, 4, 12, tzinfo=timezone.utc)
 

@@ -3,11 +3,11 @@
 import unittest
 from datetime import date, datetime, timedelta, timezone
 
-from baymax.check_ins import ALREADY_PAST, ONE_AT_A_TIME, WHICH_DAY, read_check_in_request
-from baymax.gemini_brain import BrainReply
-from baymax.memory import MemoryRefused, MemoryStore
-from baymax.memory_commands import MemoryCommands
-from baymax.modes import Mode
+from baymaxz.check_ins import ALREADY_PAST, ONE_AT_A_TIME, WHICH_DAY, read_check_in_request
+from baymaxz.gemini_brain import BrainReply
+from baymaxz.memory import MemoryRefused, MemoryStore
+from baymaxz.memory_commands import MemoryCommands
+from baymaxz.modes import Mode
 from tests.test_memory_in_replies import RepliesTestCase
 
 TUESDAY = date(2026, 12, 29)
@@ -18,7 +18,7 @@ class ReadingTests(unittest.TestCase):
         for message, day, subject in (
                 ("Ask me about my knee on Friday", date(2027, 1, 1), "my knee"),
                 ("ask me on Friday about my Thursday interview", date(2027, 1, 1), "my Thursday interview"),
-                ("Baymax, can you ask me how my interview went tomorrow?", date(2026, 12, 30), "my interview"),
+                ("Baymaxz, can you ask me how my interview went tomorrow?", date(2026, 12, 30), "my interview"),
                 ("Check in with me about my essay next Friday", date(2027, 1, 8), "my essay"),
                 ("Ask me about it in 3 days", date(2027, 1, 1), "it"),
                 ("Check in with me tomorrow, please.", date(2026, 12, 30), ""),
@@ -168,7 +168,7 @@ class ControlTests(CheckInTestCase):
     def test_deleting_the_fact_removes_its_check_in(self):
         self.ask("Ask me about my interview tomorrow")
         self.commands.answer("/forget 1")
-        self.assertIn("Hello, I'm Baymax", self.later(2))
+        self.assertIn("Hello, I'm Baymaxz", self.later(2))
 
     def test_deleting_it_after_the_greeting_removes_the_opening(self):
         self.ask("Ask me about my interview tomorrow")
@@ -180,7 +180,7 @@ class ControlTests(CheckInTestCase):
     def test_switching_memory_off_stops_it(self):
         self.ask("Check in with me tomorrow")
         self.commands.answer("/memory off")
-        self.assertIn("Hello, I'm Baymax", self.later(2))
+        self.assertIn("Hello, I'm Baymaxz", self.later(2))
 
 
 class ProtectedTests(CheckInTestCase):
@@ -222,7 +222,7 @@ class CrisisTests(CheckInTestCase):
         self.assertIn("ask how you are", self.commands.answer("Check in with me tomorrow"))
         memories, waiting = self.stored()
         self.assertEqual((memories, [check_in.memory for check_in in waiting]), ([], [None]))
-        self.assertEqual(self.later(1), "Hello, it's Baymax. You asked me to check in. How are you today?")
+        self.assertEqual(self.later(1), "Hello, it's Baymaxz. You asked me to check in. How are you today?")
 
     def test_danger_in_a_request_gets_the_safety_reply(self):
         self.commands.answer("/memory on")

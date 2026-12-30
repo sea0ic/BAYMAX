@@ -27,7 +27,7 @@
 
 ### 3. From facilitator to friend
 
-- **Problem:** Baymax kept asking "Do you want to talk, or have quiet company?" That hands work back to someone who is already struggling.
+- **Problem:** Baymaxz kept asking "Do you want to talk, or have quiet company?" That hands work back to someone who is already struggling.
 - **Approach:** join in without asking permission, and ban menus. Add a few reviewed ideas from philosophy.
 - **What went wrong:** with thinkers listed in the prompt, replies recited them: "As Epictetus reminds us".
 - **Commit:** `82c55a0`
@@ -42,7 +42,7 @@
 
 ### 5. Character and voice in their own files
 
-- **Problem:** one long prompt mixed who Baymax is, how he speaks and what he must never do.
+- **Problem:** one long prompt mixed who Baymaxz is, how he speaks and what he must never do.
 - **Approach:** `SOUL.md` for character, `VOICE.md` for speech, and a rules file that comes last and wins. Length follows the moment.
 - **What went wrong:** the kind of moment was only a suggestion, so a joke, bad news and a fact could be handled alike.
 - **Commit:** `154fa2f`
@@ -62,7 +62,7 @@
 
 ### 8. Stopping invented details
 
-- **Problem:** Baymax said things nobody had told him: that a manager "enjoyed" a day off, or that exam trouble came from rereading notes.
+- **Problem:** Baymaxz said things nobody had told him: that a manager "enjoyed" a day off, or that exam trouble came from rereading notes.
 - **First approach** (`ab661e0`): checks for guessed exam reasons, study habits and how a feeling began. The next run still invented details in new words.
 - **Second approach** (not yet committed when this was written):
   - When someone asks why something keeps happening, ask what happens first. No cause, advice or notes yet.
@@ -88,7 +88,7 @@
 
 ### 11. Memory, step 2: the person's controls
 
-- **Approach:** seeing, correcting and deleting memories came before Baymax can save any. Memory starts switched off.
+- **Approach:** seeing, correcting and deleting memories came before Baymaxz can save any. Memory starts switched off.
 - **Choices:** a mistyped command is never sent to Gemini. Danger typed inside a command still gets the safety reply. Deleting a fact also removes related messages from the current conversation.
 - **What a test found:** "My sister paints" was treated as health, because the safety patterns match every word starting with "pain". Fixed for memory only; the safety code was left as it is.
 
@@ -111,14 +111,14 @@
 
 ### 14. Memory, step 4: remembering yesterday
 
-- **Problem:** the owner asked whether Baymax would know tomorrow what they said today about a sore leg or a bad day. Under the strict rules he would not: health notes were never sent, and "a bad day" had no word to match.
+- **Problem:** the owner asked whether Baymaxz would know tomorrow what they said today about a sore leg or a bad day. Under the strict rules he would not: health notes were never sent, and "a bad day" had no word to match.
 - **Owner's decision:** saved health notes may go to Gemini once raised again. Bring-your-own-key is the later answer for people who want stronger privacy.
 - **Approach:** "remember this" saves the person's own words, without Gemini, so nothing can be invented. The offer appears beside the reply, not in it, because a "yes" to two questions would be unclear.
 - **Kept strict:** breakups, bereavement and crisis.
 
 ### 15. Memory, step 5: check-ins
 
-- **Problem:** Baymax cannot start a conversation, and a check-in may be about something painful.
+- **Problem:** Baymaxz cannot start a conversation, and a check-in may be about something painful.
 - **Approach:** read the request on this computer, and ask in the greeting, which is also written here. An unclear day is asked about, never guessed.
 - **Easy to miss:** the opening used to go to Gemini along with the first replies. For a protected subject it now says only that the opening was private.
 - **Also easy to miss:** "worse" after a check-in about a knee names no symptom, so safety stays available for the first three messages, and a number after a check-in about pain counts as a pain score.
@@ -127,7 +127,7 @@
 
 ### 16. He said he remembered, and nothing was saved
 
-- **Problem** (reported by the owner, 29 December 2026): they asked Baymax to remember an interview. He never asked about it, but said he remembered. The memory file held nothing.
+- **Problem** (reported by the owner, 29 December 2026): they asked Baymaxz to remember an interview. He never asked about it, but said he remembered. The memory file held nothing.
 - **Cause:** "remember about my interview" did not fit the wording the commands knew, so it went to Gemini as ordinary talk. `SOUL.md` forbids promising to remember, but nothing checked it.
 - **Fix:** more wordings are understood, and "remember about..." now means "ask me about it", next time if no day is given. After saving, he says whether he will ask. A reply that claims or promises to remember is sent back, and the sentence is removed if it stays.
 - **Lesson:** the step 8 lesson again. A promise the program cannot keep needs a check in code, not only an instruction.
@@ -140,6 +140,35 @@
 - **Easy to miss:** "I don't like jazz" contains "like jazz". Words copied exactly can still reverse the meaning, so a "not" just before them stops the save.
 - **The cost:** an unusual way of asking may still get `[Not saved: ...]`. That is annoying, but it is honest.
 - **Not known yet:** how well Gemini extracts. The tests use a stand-in.
+
+### 18. An interview he was asked to remember was never followed up
+
+- **Problem** (reported by the owner, 30 December 2026): "I have an interview tomorrow. Please remember this and ask me how it went." Baymaxz did not ask about it after a restart. Memory had been off, so nothing was saved; with memory on, the saved fact had no date and no follow-up.
+- **Cause, checked in code:** saving a fact and scheduling a follow-up were separate. An explicit follow-up was saved without its event date, so the plan question never applied. It was due on the event day, not after it, and the greeting said "How are things with that now?" instead of asking how it went. Check-ins were deleted when handed over, so nothing recorded whether they were answered.
+- **Fix:** the schema is now version 2, with a migration that keeps every row. A follow-up has a status (pending, presented, completed) and a purpose (check-in or how it went). An explicit "ask me how it went" after an event is due the day after the event, and the event date is kept. The greeting asks how it went. Presented follow-ups are never asked again. "Not now" moves one to tomorrow. An answer completes it. A safety reply leaves it presented.
+- **Also added:** a plain "remember this" with no follow-up now asks whether to follow up, and a yes or no on the next message is the answer.
+- **Easy to miss:** the event's day can be in the message even when Gemini leaves its "when" field empty. The code counts it.
+- **Kept as it was:** the owner's decision that a dated plan is asked about once after its day, with no request needed. This conflicts with "save the event and do not schedule a follow-up" in the brief, so it needs the owner's decision.
+- **Not changed:** the greeting does not ask "how are you?" first when a follow-up is due. The example in the brief does, so this needs a decision too.
+- **Tests:** 303 offline tests pass, including 22 for restarts that use a real file, and a migration test from version 1.
+
+### 19. "Make sure you ask me how it went" was not understood
+
+- **Problem** (manual test, 30 December 2026): "I have an important presentation next week. Make sure you ask me how it went when we talk again." Nothing was saved and no follow-up was made.
+- **Where it failed, checked with one live Gemini call:** Gemini read the message correctly (a check-in, the event "presentation", the day "next week", and a request for an outcome). Python then refused it: the request had to match a fixed list of phrasings, and "make sure you ask me" was not on it. The result was "[Not saved: I wasn't sure you were asking me to]".
+- **Fix:** Gemini now copies the request words, and says whether the person wants to hear how it went. The code checks that the words really are in the message, that they contain a verb such as ask, check or remind, that they are addressed to Baymaxz, and that they are not reported speech, negated, or about a third person ("my teacher will ask me"). No list of sentences.
+- **Also fixed:** the subject is now the whole event sentence, not just its name. A follow-up with no day of its own is asked the day after the event it names. A request with no day at all is not moved (an earlier version moved it a day).
+- **Kept:** "tomorrow I have a second round, so remember to ask me again" still asks on the named day. Only a request to hear how it went moves the day.
+- **Tests:** 13 new tests in `tests/test_natural_follow_ups.py` cover nine wordings, reported speech, negation, invented words, and a third person. 316 offline tests pass. Live, two of the wordings were checked with Gemini and both were saved with the right dates.
+- **Also added:** `/memory list` is the same as `/memory`. An unknown command now suggests the closest valid one ("Did you mean /memory?") and still lists all of them.
+- **Not known:** how Gemini reads a very different wording. Each new wording should be tried once live.
+
+### 20. The project was renamed from Baymax to Baymaxz
+
+- **Problem** (owner's decision, 30 December 2026): "Baymax" is a Disney character, so the project was renamed "Baymaxz" with a Z.
+- **Done:** every text file now uses Baymaxz, BAYMAXZ or BayMaxz in the form it had. The `baymax/` package is now `baymaxz/`, and `baymax_plan.html` is now `baymaxz_plan.html`. The outer folder name (`BayMax`) was not changed, because the virtual environment and the Claude memory folder point at it.
+- **Checked:** no old name remains in the repository, and 316 offline tests pass.
+- **Not yet done:** the `.git` history still holds the old name. Nothing was committed or pushed.
 
 ### The idea behind the memory plan
 

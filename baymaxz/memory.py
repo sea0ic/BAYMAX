@@ -1,9 +1,9 @@
-"""What Baymax remembers between conversations, kept only on this computer.
+"""What Baymaxz remembers between conversations, kept only on this computer.
 
 docs/PHASE2_MEMORY_PLAN.md explains the design. The person can see and delete memories with
-baymax/memory_commands.py, which also handles "remember this". Replies may use what recall() returns.
+baymaxz/memory_commands.py, which also handles "remember this". Replies may use what recall() returns.
 
-The topic rule: Baymax never raises health, breakups or bereavement first, and never keeps a
+The topic rule: Baymaxz never raises health, breakups or bereavement first, and never keeps a
 record of a crisis. It is enforced here and in the database, not by asking Gemini to be careful.
 """
 
@@ -14,9 +14,9 @@ from dataclasses import dataclass, field
 from datetime import date, datetime, time, timedelta, timezone
 from pathlib import Path
 
-from baymax.local_safety_check import PHYSICAL_WORD, RED_FLAG, SafetyLevel, check_message, normalise
-from baymax.modes import Mode
-from baymax.settings import PROJECT_FOLDER
+from baymaxz.local_safety_check import PHYSICAL_WORD, RED_FLAG, SafetyLevel, check_message, normalise
+from baymaxz.modes import Mode
+from baymaxz.settings import PROJECT_FOLDER
 
 ORDINARY_TOPICS = ("people", "work_or_study", "plans", "preferences", "projects", "other")  # "other" only when the person says a fact is ordinary
 # "unsure" is for a fact nobody could place. It is never used in a reply: the person can only see it in their list.
@@ -31,7 +31,17 @@ NEVER_USES_MEMORY = (Mode.SAFETY, Mode.FACTUAL)
 CRISIS_LEVELS = {SafetyLevel.CRISIS, SafetyLevel.POSSIBLE_OVERDOSE, SafetyLevel.UNCLEAR_CRISIS, SafetyLevel.RED_FLAG}
 
 _TOPIC_LIST = ", ".join(f"'{topic}'" for topic in ORDINARY_TOPICS + PROTECTED_TOPICS)
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
+# Version 2 adds the follow-up lifecycle to check_in_requests. Version 1 files are migrated, never recreated.
+CHECK_IN_STATUSES = ("pending", "presented", "completed")
+CHECK_IN_PURPOSES = ("check_in", "how_it_went")
+_MIGRATE_1_TO_2 = f"""
+ALTER TABLE check_in_requests ADD COLUMN status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ({", ".join(repr(s) for s in CHECK_IN_STATUSES)}));
+ALTER TABLE check_in_requests ADD COLUMN purpose TEXT NOT NULL DEFAULT 'check_in' CHECK (purpose IN ({", ".join(repr(p) for p in CHECK_IN_PURPOSES)}));
+ALTER TABLE check_in_requests ADD COLUMN presented_at TEXT;
+ALTER TABLE check_in_requests ADD COLUMN completed_at TEXT;
+PRAGMA user_version = 2;
+"""
 SCHEMA = f"""
 CREATE TABLE memories (
     memory_id   INTEGER PRIMARY KEY AUTOINCREMENT,  -- a deleted number is never used again
@@ -42,7 +52,7 @@ CREATE TABLE memories (
     event_date  TEXT,
     recorded_at TEXT NOT NULL,
     expires_at  TEXT,
-    asked_at    TEXT  -- when Baymax asked how a plan went, so he never asks twice
+    asked_at    TEXT  -- when Baymaxz asked how a plan went, so he never asks twice
 ) STRICT;
 CREATE TABLE memory_switch (
     only_row INTEGER PRIMARY KEY CHECK (only_row = 1),
@@ -51,9 +61,13 @@ CREATE TABLE memory_switch (
 INSERT INTO memory_switch VALUES (1, 0);
 CREATE TABLE check_in_requests (
     check_in_request_id INTEGER PRIMARY KEY,
-    memory_id           INTEGER REFERENCES memories (memory_id) ON DELETE CASCADE,
+    memory_id           INTEGER REFERENCES memories (memory_id) ON DELETE CASCADE,  -- NULL means "just ask how I am"
     due_at              TEXT NOT NULL,
-    recorded_at         TEXT NOT NULL
+    recorded_at         TEXT NOT NULL,
+    status              TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ({", ".join(repr(s) for s in CHECK_IN_STATUSES)})),
+    purpose             TEXT NOT NULL DEFAULT 'check_in' CHECK (purpose IN ({", ".join(repr(p) for p in CHECK_IN_PURPOSES)})),
+    presented_at        TEXT,  -- when Baymaxz asked, so it is never asked again
+    completed_at        TEXT   -- when the person answered
 ) STRICT;
 PRAGMA user_version = {SCHEMA_VERSION};
 """
@@ -143,11 +157,13 @@ class CheckIn:
     """A check-in the person asked for. Without a memory it means "just ask how I am"."""
     memory: Memory | None
     due_at: str = field(default="", compare=False)
+    request_id: int | None = field(default=None, compare=False)  # which row, so its status can change
+    purpose: str = field(default="check_in", compare=False)  # "how_it_went" asks how the event went
 
 
 def memory_path() -> Path:
     folder = os.getenv("LOCALAPPDATA")
-    return (Path(folder) if folder else Path.home() / ".local" / "share") / "BAYMAX" / "baymax_memory.sqlite3"
+    return (Path(folder) if folder else Path.home() / ".local" / "share") / "BAYMAXZ" / "baymaxz_memory.sqlite3"
 
 
 def _words(text: str) -> set[str]:
@@ -223,6 +239,8 @@ class MemoryStore:
             version = self._database.execute("PRAGMA user_version").fetchone()[0]
             if version == 0:
                 self._database.executescript(f"BEGIN;{SCHEMA}COMMIT;")
+            elif version == 1:  # keeps every memory and check-in; the new columns take their defaults
+                self._database.executescript(f"BEGIN;{_MIGRATE_1_TO_2}COMMIT;")
             elif version != SCHEMA_VERSION:
                 raise RuntimeError(f"The memory file has version {version}, but this program expects {SCHEMA_VERSION}.")
             self._delete_expired()
@@ -253,7 +271,7 @@ class MemoryStore:
 
     def save(self, fact_text: str, their_words: str, message: str, *, asked_to_remember: bool, conversation_had_crisis: bool,
              topic: str | None = None, event_date: date | None = None, recent: bool = False) -> Memory:
-        """Save one fact the person asked Baymax to remember. "message" is what they really typed.
+        """Save one fact the person asked Baymaxz to remember. "message" is what they really typed.
 
         "recent" is for how someone is right now: a health note is then deleted after two weeks."""
         fact_text, their_words = fact_text.strip(), their_words.strip()
@@ -292,8 +310,14 @@ class MemoryStore:
         topic = suggested or ("plans" if day and choose_topic(words) in ("plans", "work_or_study") else None)
         return self.save(words, words, said, asked_to_remember=True, conversation_had_crisis=conversation_had_crisis, topic=topic, event_date=day, recent=recent), True
 
-    def save_check_in(self, subject: str, said: str, day: date, *, conversation_had_crisis: bool, suggested: str | None = None) -> tuple[Memory | None, bool]:
-        """Save one "ask me about it". Without a subject only the day is kept, which is all that is allowed after a crisis."""
+    def save_check_in(self, subject: str, said: str, day: date, *, conversation_had_crisis: bool, suggested: str | None = None,
+                      event_date: date | None = None, purpose: str = "check_in") -> tuple[Memory | None, bool]:
+        """Save one "ask me about it". Without a subject only the day is kept, which is all that is allowed after a crisis.
+
+        "event_date" is the day of the event the subject is about, if the person gave one. It makes the subject a plan, which
+        expires 30 days after that day. "day" is when to ask."""
+        if not self.is_on and not subject:
+            raise MemoryRefused("Memory is off, so I can't check in. Type /memory on first, then ask me again.")
         due_at = datetime.combine(day, time()).astimezone()
         memory, known = None, None
         if subject:
@@ -301,12 +325,15 @@ class MemoryStore:
                 raise MemoryRefused("I don't keep the subject after a conversation like this one. I can ask how you are instead: check in with me tomorrow")
             self._refuse_if_not_allowed(subject, said, conversation_had_crisis)
             known = self._same_words(subject) or self.only_fact_about(subject)
-            memory = self._protect(known, subject, said, suggested) if known else self.save(subject, subject, said, asked_to_remember=True, conversation_had_crisis=False, topic=suggested)
-        elif not self.is_on:
-            raise MemoryRefused("Memory is off, so I can't check in. Type /memory on first, then ask me again.")
-        if any((waiting.memory and waiting.memory.memory_id) == (memory and memory.memory_id) and waiting.due_at == _stamp(due_at) for waiting in self.waiting_check_ins()):
+            if known:
+                memory = self._protect(known, subject, said, suggested)
+            else:
+                memory = self.save(subject, subject, said, asked_to_remember=True, conversation_had_crisis=False,
+                                   topic=suggested or ("plans" if event_date else None), event_date=event_date)
+        if self.has_open_check_in(memory.memory_id if memory else None, due_at, purpose):
             return memory, False
-        self.request_check_in(due_at, memory.memory_id if memory else None, only_for_this=bool(memory and not known))
+        # A note saved only for this check-in lasts two weeks after it. A plan keeps its own, longer, expiry.
+        self.request_check_in(due_at, memory.memory_id if memory else None, only_for_this=bool(memory and not known and not event_date), purpose=purpose)
         return self.get(memory.memory_id) if memory else None, True
 
     def _refuse_if_not_allowed(self, words: str, said: str, conversation_had_crisis: bool) -> None:
@@ -335,7 +362,7 @@ class MemoryStore:
         if old.topic != "unsure" and (old.is_protected or topic == "unsure"):
             topic = old.topic  # a correction never takes protection away
         with self._database:
-            # The date may be what was wrong, so Baymax no longer asks about it. It still expires as before.
+            # The date may be what was wrong, so Baymaxz no longer asks about it. It still expires as before.
             self._database.execute("UPDATE memories SET fact_text = ?, their_words = ?, topic = ?, cue_words = ?, event_date = NULL, recorded_at = ? WHERE memory_id = ?",
                                    (new_text, new_text, topic, " ".join(sorted(_cues(new_text))), _stamp(self._now()), memory_id))
         self._protect_people_in(new_text)
@@ -382,7 +409,7 @@ class MemoryStore:
         return [memory for memory, cues in self._rows() if words & cues]
 
     def recall(self, user_messages: list[str], *, conversation_had_crisis: bool, mode: Mode | None = None) -> Recalled:
-        """The only way to get facts for a reply. Pass the person's own messages, never Baymax's replies."""
+        """The only way to get facts for a reply. Pass the person's own messages, never Baymaxz's replies."""
         if not self.is_on or not user_messages or conversation_had_crisis or mode in NEVER_USES_MEMORY:
             return Recalled()
         if any(is_about_a_crisis(message) for message in user_messages) or check_message(user_messages[-1]).level is not SafetyLevel.NORMAL:
@@ -422,41 +449,78 @@ class MemoryStore:
         return row[1]
 
     # Check-ins the person asked for
+    #
+    # Lifecycle of a row in check_in_requests:
+    #   pending    -> saved, not yet due or not yet asked
+    #   presented  -> Baymaxz has asked it (in the greeting). Never asked again, even after a restart
+    #   completed  -> the person answered it. Kept as a record; it no longer counts as open
+    # "Not now" sends a presented row back to pending for tomorrow, so the person decides when to revisit.
 
-    def request_check_in(self, due_at: datetime, memory_id: int | None = None, only_for_this: bool = False) -> None:
+    def request_check_in(self, due_at: datetime, memory_id: int | None = None, only_for_this: bool = False, purpose: str = "check_in") -> int:
         """Only for "ask me about it on Friday". After a crisis, leave memory_id out, so no reason is kept.
 
-        "only_for_this" is for a note saved just for the check-in: it goes two weeks after that day."""
+        "only_for_this" is for a note saved just for the check-in: it goes two weeks after that day.
+        Returns the new row's number."""
         if due_at.tzinfo is None:
             raise ValueError("due_at needs a time zone")
+        if purpose not in CHECK_IN_PURPOSES:
+            raise ValueError(f"Unknown purpose: {purpose}")
         if not self.is_on:
             raise MemoryRefused("Memory is off, so I can't save a check-in.")
         needed_until = _stamp(due_at + timedelta(days=DAYS_TO_KEEP_AFTER_A_CHECK_IN))
         with self._database:
-            if only_for_this:
+            if memory_id is not None and only_for_this:
                 self._database.execute("UPDATE memories SET expires_at = ? WHERE memory_id = ?", (needed_until, memory_id))
-            else:  # a note that expires must last until its check-in
+            elif memory_id is not None:  # a note that expires must last until its check-in
                 self._database.execute("UPDATE memories SET expires_at = MAX(expires_at, ?) WHERE memory_id = ? AND expires_at IS NOT NULL", (needed_until, memory_id))
-            self._database.execute("INSERT INTO check_in_requests (memory_id, due_at, recorded_at) VALUES (?, ?, ?)", (memory_id, _stamp(due_at), _stamp(self._now())))
+            cursor = self._database.execute(
+                "INSERT INTO check_in_requests (memory_id, due_at, recorded_at, purpose) VALUES (?, ?, ?, ?)",
+                (memory_id, _stamp(due_at), _stamp(self._now()), purpose))
+        return cursor.lastrowid
+
+    def has_open_check_in(self, memory_id: int | None, due_at: datetime, purpose: str = "check_in") -> bool:
+        """Duplicate prevention: the same subject, on the same day, for the same reason, is not open twice."""
+        return self._database.execute(
+            "SELECT 1 FROM check_in_requests WHERE status != 'completed' AND memory_id IS ? AND due_at = ? AND purpose = ?",
+            (memory_id, _stamp(due_at), purpose)).fetchone() is not None
 
     def take_due_check_ins(self) -> list[CheckIn]:
-        """Each request is deleted as it is handed over, so it can open the subject only once."""
+        """Hand over each due pending request once. It becomes presented, so a restart does not ask it again."""
         if not self.is_on:
             return []
         self._delete_expired()
         by_id = {memory.memory_id: memory for memory, _ in self._rows()}
+        now = _stamp(self._now())
         with self._database:
-            due = self._database.execute("SELECT check_in_request_id, memory_id FROM check_in_requests WHERE due_at <= ? ORDER BY due_at", (_stamp(self._now()),)).fetchall()
-            self._database.executemany("DELETE FROM check_in_requests WHERE check_in_request_id = ?", [(request_id,) for request_id, _ in due])
-            # Asked about now, so "how did it go?" must not follow another day.
-            self._database.executemany("UPDATE memories SET asked_at = ? WHERE memory_id = ?", [(_stamp(self._now()), memory_id) for _, memory_id in due if memory_id])
-        return [CheckIn(by_id.get(memory_id)) for _, memory_id in due]
+            due = self._database.execute(
+                "SELECT check_in_request_id, memory_id, purpose FROM check_in_requests WHERE status = 'pending' AND due_at <= ? ORDER BY due_at, check_in_request_id", (now,)).fetchall()
+            self._database.executemany("UPDATE check_in_requests SET status = 'presented', presented_at = ? WHERE check_in_request_id = ?",
+                                       [(now, request_id) for request_id, _, _ in due])
+            # Asked about now, so "how did it go?" for a plan must not follow another day.
+            self._database.executemany("UPDATE memories SET asked_at = ? WHERE memory_id = ?", [(now, memory_id) for _, memory_id, _ in due if memory_id])
+        return [CheckIn(by_id.get(memory_id), request_id=request_id, purpose=purpose) for request_id, memory_id, purpose in due]
+
+    def settle_check_ins(self, request_ids: list[int], *, not_now: bool) -> int:
+        """After Baymaxz asked: the person answered (completed), or said not now (back to pending for tomorrow)."""
+        if not request_ids:
+            return 0
+        marks = ",".join("?" * len(request_ids))
+        with self._database:
+            if not_now:
+                tomorrow = datetime.combine(self._now().astimezone().date() + timedelta(days=1), time()).astimezone()
+                return self._database.execute(
+                    f"UPDATE check_in_requests SET status = 'pending', due_at = ?, presented_at = NULL WHERE status = 'presented' AND check_in_request_id IN ({marks})",
+                    (_stamp(tomorrow), *request_ids)).rowcount
+            return self._database.execute(
+                f"UPDATE check_in_requests SET status = 'completed', completed_at = ? WHERE status = 'presented' AND check_in_request_id IN ({marks})",
+                (_stamp(self._now()), *request_ids)).rowcount
 
     def waiting_check_ins(self) -> list[CheckIn]:
-        """For showing to the person. Nothing is handed over."""
+        """Pending requests only, for showing to the person. Nothing is handed over."""
         self._delete_expired()
         by_id = {memory.memory_id: memory for memory, _ in self._rows()}
-        return [CheckIn(by_id.get(memory_id), due_at) for memory_id, due_at in self._database.execute("SELECT memory_id, due_at FROM check_in_requests ORDER BY due_at, check_in_request_id")]
+        rows = self._database.execute("SELECT check_in_request_id, memory_id, due_at, purpose FROM check_in_requests WHERE status = 'pending' ORDER BY due_at, check_in_request_id")
+        return [CheckIn(by_id.get(memory_id), due_at, request_id, purpose) for request_id, memory_id, due_at, purpose in rows]
 
     def cancel_check_ins(self) -> int:
         with self._database:
@@ -537,7 +601,7 @@ class SavedMemory:
             with MemoryStore(self._path, self._now) as store:
                 return work(store)
         except (sqlite3.Error, OSError, RuntimeError):
-            raise MemoryRefused("I can't open the memory file. If another Baymax window is open, close it and try again.") from None
+            raise MemoryRefused("I can't open the memory file. If another Baymaxz window is open, close it and try again.") from None
 
     @property
     def today(self) -> date:
@@ -549,6 +613,9 @@ class SavedMemory:
     def take_due_check_ins(self) -> list[CheckIn]:
         return self._ask(lambda store: store.take_due_check_ins()) or []
 
+    def settle_check_ins(self, request_ids: list[int], *, not_now: bool) -> None:
+        self._ask(lambda store: store.settle_check_ins(request_ids, not_now=not_now))
+
     @property
     def is_on(self) -> bool:
         return bool(self._ask(lambda store: store.is_on))
@@ -559,8 +626,13 @@ class SavedMemory:
                 with MemoryStore(self._path, self._now) as store:
                     return question(store)
         except (sqlite3.Error, OSError, RuntimeError):
-            pass  # without memory, Baymax still works. /memory tells the person that something is wrong
+            pass  # without memory, Baymaxz still works. /memory tells the person that something is wrong
         return None
+
+
+def declines(message: str) -> bool:
+    """"Not now", "drop it" and similar: the person does not want to talk about it at this moment."""
+    return bool(_DECLINES.search(normalise(message)))
 
 
 def is_worth_offering_to_remember(message: str) -> bool:

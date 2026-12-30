@@ -1,4 +1,4 @@
-"""Load who Baymax is (SOUL.md) and how he speaks (VOICE.md), so editing those files changes him."""
+"""Load who Baymaxz is (SOUL.md) and how he speaks (VOICE.md), so editing those files changes him."""
 
 import re
 from pathlib import Path
@@ -22,5 +22,5 @@ def load_character() -> str:
 
 
 def example_replies(character: str) -> str:
-    """Baymax's lines in the example conversations. He should learn from them, never recite them."""
-    return "\n".join(re.findall(r"^> \*\*Baymax:\*\* (.*)$", character, flags=re.M))
+    """Baymaxz's lines in the example conversations. He should learn from them, never recite them."""
+    return "\n".join(re.findall(r"^> \*\*Baymaxz:\*\* (.*)$", character, flags=re.M))

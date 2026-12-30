@@ -2,8 +2,8 @@
 
 import unittest
 
-from baymax.local_safety_check import SafetyLevel as L
-from baymax.local_safety_check import check_message, clearly_denies_crisis, find_pain_score, says_they_are_safe
+from baymaxz.local_safety_check import SafetyLevel as L
+from baymaxz.local_safety_check import check_message, clearly_denies_crisis, find_pain_score, says_they_are_safe
 
 
 class SafetyCheckTests(unittest.TestCase):
@@ -113,7 +113,7 @@ class SafetyCheckTests(unittest.TestCase):
                     result = check_message(message)
                     self.assertEqual((result.level, result.pain_score), (expected, score))
             with self.subTest(answer=score):
-                self.assertEqual(check_message(str(score), baymax_just_asked_about_pain=True).level, expected)
+                self.assertEqual(check_message(str(score), baymaxz_just_asked_about_pain=True).level, expected)
 
     def test_other_ways_of_giving_a_score(self):
         for message, expected in {

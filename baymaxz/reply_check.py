@@ -3,7 +3,7 @@
 import re
 from dataclasses import dataclass, field
 
-from baymax.modes import Mode, WordRange
+from baymaxz.modes import Mode, WordRange
 
 SAFE_FALLBACK_REPLY = (
     "I'm not able to help with that part safely, but a pharmacist or doctor can. "
@@ -104,7 +104,7 @@ GIVES_ADVICE = re.compile(
     r"\b(?:it|what) (?:might|may|could|can) help(?:s)? (?:to|is)\b|\bone (?:thing|way) (?:to|that|you)\b", re.I)
 
 ON_HOLD_SOURCE = re.compile(r"\bYoshino\b|\bHow Do You Live\b", re.I)
-NOT_A_SOURCE = {"I", "Baymax", "You", "It", "That", "They", "He", "She", "We", "And", "But", "So", "Your", "Someone", "Everyone", "Nobody", "People", "Who", "What", "This", "Today", "Tomorrow", "Life", "Mum", "Mom", "Dad",
+NOT_A_SOURCE = {"I", "Baymaxz", "You", "It", "That", "They", "He", "She", "We", "And", "But", "So", "Your", "Someone", "Everyone", "Nobody", "People", "Who", "What", "This", "Today", "Tomorrow", "Life", "Mum", "Mom", "Dad",
                 "Research", "Researchers", "Studies", "Psychologists", "Scientists", "Science", "Psychology", "Experts", "Experiments", "Evidence", "One", "Some", "Many", "Others", "Most",
                 "There", "Those", "These", "Here", "Then", "When", "If", "Maybe", "Perhaps", "Which", "Later", "Students", "Teachers", "Everything", "Something", "Nothing", "The", "In", "A", "An"}
 # Inventing "your chest feels tight" could make a real warning sign seem normal.
@@ -177,11 +177,11 @@ def split_sentences(text: str) -> list[str]:
 
 @dataclass(frozen=True)
 class AllowedSources:
-    """What Baymax may credit in this reply. Everything else might be invented."""
+    """What Baymaxz may credit in this reply. Everything else might be invented."""
     names: frozenset[str] = frozenset()  # people in the notes supplied for this reply
     notes_text: str = ""
     is_knowledge_question: bool = False  # then well-known names and facts are allowed too
-    too_early_for_research: bool = False  # Baymax's first two replies about something new
+    too_early_for_research: bool = False  # Baymaxz's first two replies about something new
 
 
 def find_source_problem(text: str, user_text: str = "", allowed: AllowedSources = AllowedSources()) -> str | None:
@@ -272,7 +272,7 @@ FROM_THE_EXAMPLES = re.compile(r"\bGerald\b|\bsourdough\b", re.I)  # VOICE.md me
 
 
 def claims_they_mentioned(text: str, user_text: str) -> str | None:
-    """Return the thing Baymax says they mentioned, if they did not."""
+    """Return the thing Baymaxz says they mentioned, if they did not."""
     for thing in re.findall(r"\b(\w+) (?:that )?you (?:mentioned|told me about|talked about)\b", text, re.I):
         if thing.lower() not in user_text.lower() and thing.lower() not in {"what", "something", "thing", "things", "one", "part", "bit", "everything", "that", "as"}:
             return thing

@@ -1,15 +1,15 @@
-"""Gemini may point out that someone asked Baymax to remember something. This file decides whether that is true.
+"""Gemini may point out that someone asked Baymaxz to remember something. This file decides whether that is true.
 
 Gemini only extracts. It never sees or touches the memory file. A request is saved only if the person's own message
-really asks for it, in words found in that message, and if every rule in baymax/memory.py allows it. When unsure, nothing is saved.
+really asks for it, in words found in that message, and if every rule in baymaxz/memory.py allows it. When unsure, nothing is saved.
 """
 
 import re
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, timedelta
 
-from baymax.check_ins import HOW_I_AM, ONE_AT_A_TIME, REPEATS, SOME_OTHER_DAY, WHEN, day_name, find_day
-from baymax.memory import MOST_WORDS_IN_A_FACT, Memory, MemoryRefused, MemoryStore, has_telling_word
+from baymaxz.check_ins import HOW_I_AM, HOW_IT_WENT, ONE_AT_A_TIME, REPEATS, SOME_OTHER_DAY, WHEN, day_name, find_day
+from baymaxz.memory import MOST_WORDS_IN_A_FACT, Memory, MemoryRefused, MemoryStore, has_telling_word
 
 INTENTS = ("none", "remember", "check_in")
 NOTE_TYPES = ("ordinary", "health", "breakup", "bereavement", "unsure")
@@ -19,22 +19,26 @@ In "request", say whether the person's latest message asks you to remember somet
 You only point it out. The app decides and saves, and it shows the person the result, so never say in "reply" that you will remember, save or ask later.
 - intent: "check_in" if they want to be asked about something or checked on later. "remember" if they want something kept. Otherwise "none".
   It must be a request to you. "Don't forget to breathe", "remember to call mum", "do you remember my sister?" and plain news without a request are "none".
-- subject: what it is about, copied exactly from their latest message, without the request itself. For "remember", copy the whole statement, such as "my exam is on Monday". Leave it empty if they only want to be asked how they are, or if you are unsure.
-- when: the words in their latest message that say when to ask, copied exactly, such as "tomorrow" or "on Friday". Leave it empty if they did not say, or if it is unclear.
+- request_words: the words in their latest message that ask you to remember something, or to ask them about it later, copied exactly. Examples of the kind of words: "remember this", "ask me how it went", "make sure you check in with me". Leave it empty if there is no such request.
+- subject: what it is about, copied exactly from their latest message, without the request itself. For "remember", copy the whole statement, such as "my exam is on Monday". For an event, copy the whole sentence that describes it, such as "I have an important presentation next week", not only its name. Leave it empty if they only want to be asked how they are, or if you are unsure.
+- when: the words in their latest message that say when to ask, copied exactly, such as "tomorrow" or "on Friday". Leave it empty if they did not say, or if it is unclear. A day that only describes the event is not "when" unless they ask to be asked on that day.
+- asks_how_it_went: true if they want to be asked how the event went, what happened, or how it turned out, which means after it has happened. False if they want to be asked on a day, or about the subject in general. Ordinary requests about a day or a subject are false.
 - note_type: health, breakup or bereavement if the subject touches on one, ordinary if it clearly does not, otherwise unsure.
 """
 SCHEMA = {
-    "type": "OBJECT", "required": ["intent", "subject", "when", "note_type"], "propertyOrdering": ["intent", "subject", "when", "note_type"],
-    "properties": {"intent": {"type": "STRING", "enum": list(INTENTS)}, "subject": {"type": "STRING"}, "when": {"type": "STRING"}, "note_type": {"type": "STRING", "enum": list(NOTE_TYPES)}},
+    "type": "OBJECT", "required": ["intent", "request_words", "subject", "when", "asks_how_it_went", "note_type"],
+    "propertyOrdering": ["intent", "request_words", "subject", "when", "asks_how_it_went", "note_type"],
+    "properties": {"intent": {"type": "STRING", "enum": list(INTENTS)}, "request_words": {"type": "STRING"}, "subject": {"type": "STRING"}, "when": {"type": "STRING"},
+                   "asks_how_it_went": {"type": "BOOLEAN"}, "note_type": {"type": "STRING", "enum": list(NOTE_TYPES)}},
 }
 
 NOT_SURE = "I wasn't sure you were asking me to. To save something, type: remember that ..."
 WHICH_WORDS = "I wasn't sure which words to keep. Try: remember that ..., or: ask me about ... on Friday"
 WHICH_DAY = "which day should I ask? For example: tomorrow, or on Friday"
 
-_START = r"(?:^|[.!?,;:)\u2014-]\s*|\b(?:so|then|also|plus|hey|ok|okay|please|pls|baymax|just)\s+)"
+_START = r"(?:^|[.!?,;:)\u2014-]\s*|\b(?:so|then|also|plus|hey|ok|okay|please|pls|baymaxz|just)\s+)"
 _AFTER_AND = r"\b(?:and|but|because)\s+"
-_POLITE = (r"(?:(?:please|pls|just|also|baymax|do|hey|can you|could you|will you|would you|you should|you can|i want you to|i need you to|i'd like you to|"
+_POLITE = (r"(?:(?:please|pls|just|also|baymaxz|do|hey|can you|could you|will you|would you|you should|you can|i want you to|i need you to|i'd like you to|"
            r"i would like you to|i'd love you to|i'd love for you to|try to|be sure to|make sure to),? )*")
 _CLEAR_REQUEST = (r"(?:(?:remember|don't forget|dont forget|never forget) to (?:ask me|check (?:back )?(?:in |up )?(?:with|on) me|follow up)|(?:don't|dont|never) forget(?! to\b| (?:about )?me\b)|"
                   r"keep (?:[\w']+ ){0,3}in mind|bear (?:[\w']+ ){0,3}in mind|make a (?:mental )?note|note (?:that|down|this)|(?:write|jot) (?:this|that|it) down|save (?:this|that|it)|"
@@ -48,7 +52,7 @@ _ASKS_NOT_TO = re.compile(r"(?<!\bi )(?<!\bwe )(?<!\bthey )\b(?:don't|dont|do no
 # "I don't like jazz" must never be saved as "like jazz".
 _CHANGES_THE_MEANING = re.compile(r"(?:\b(?:not|never|no longer|without|hardly|used to|stopped|if|might|may|wish(?:ed)?)|n't|\bdont|\bcant)(?: [\w']+){0,3}$", re.I)
 _LEADING = re.compile(r"^(?:(?:that|about|to|how|this:?|and|so)\s+)+", re.I)
-_TRAILING = re.compile(r"[\s,;:.!?\u2014-]*(?:\b(?:so|and|but|please|then|also|just|baymax|can you|could you|will you|would you))*[\s,;:.!?\u2014-]*$", re.I)
+_TRAILING = re.compile(r"[\s,;:.!?\u2014-]*(?:\b(?:so|and|but|please|then|also|just|baymaxz|can you|could you|will you|would you))*[\s,;:.!?\u2014-]*$", re.I)
 _POINTS_ELSEWHERE = {"it", "this", "that", "them", "these", "those"}
 _ABOUT_HOW_THEY_ARE = re.compile(r"\bcheck (?:back )?(?:in |up )?(?:with|on) me\b|\bhow (?:i am|i'm|im|i feel)\b|\bhow i'm (?:doing|feeling)\b", re.I)
 
@@ -60,6 +64,8 @@ class RememberIntent:
     subject: str = ""
     when: str = ""
     note_type: str = "unsure"
+    request_words: str = ""  # the request as Gemini copied it. Checked against the message, never trusted as it is
+    asks_how_it_went: bool = False  # Gemini's reading of the purpose. It only moves the day, and only where the event is named
 
 
 @dataclass(frozen=True)
@@ -71,7 +77,9 @@ class Decision:
     note_type: str = "unsure"
     said: str = ""
     problem: str = ""
-    needs_a_day: bool = False  # the one question Baymax may ask
+    needs_a_day: bool = False  # the one question Baymaxz may ask
+    event_date: date | None = None  # the day the subject happens, when the day to ask is the day after it
+    purpose: str = "check_in"  # "how_it_went" asks how the event went
 
 
 @dataclass(frozen=True)
@@ -84,10 +92,12 @@ def read_intent(answer) -> RememberIntent | None:
     """Anything malformed counts as no request, and never spoils the reply."""
     if not isinstance(answer, dict) or answer.get("intent") not in ("remember", "check_in"):
         return None
-    subject, when, note_type = (answer.get(name) for name in ("subject", "when", "note_type"))
+    subject, when, note_type, request_words = (answer.get(name) for name in ("subject", "when", "note_type", "request_words"))
     if not isinstance(subject, str) or not isinstance(when, str):
         return None
-    return RememberIntent(answer["intent"], subject, when, note_type if note_type in NOTE_TYPES else "unsure")
+    request_words = request_words if isinstance(request_words, str) else ""
+    asks_how_it_went = answer.get("asks_how_it_went") is True
+    return RememberIntent(answer["intent"], subject, when, note_type if note_type in NOTE_TYPES else "unsure", request_words, asks_how_it_went)
 
 
 def _tidy_message(message: str) -> str:
@@ -106,6 +116,29 @@ def _find_request(text: str) -> tuple[int, int] | None:
 def plainly_asks(message: str) -> bool:
     text = _tidy_message(message)
     return bool(_find_request(text)) and not _ASKS_NOT_TO.search(text)
+
+
+_REQUEST_VERBS = re.compile(r"\b(?:ask|check|remember|remind|follow|note|keep|save|write|jot|record|bear|mind|see|tell|let|update)\w*|\bcome back\b|\bget back\b", re.I)
+_ASKS_BAYMAXZ = re.compile(r"\b(?:me|you|this|that|it|remember)\b", re.I)
+# "My teacher will ask me..." is about someone else. A third person just before the request, in the same sentence, means that.
+_OTHER_PERSON_ASKS = re.compile(r"\b(?:my|his|her|their|our|someone|somebody|they|he|she|teacher|mum|mom|dad|friend|boss|colleague)\b(?:\W+\w+){0,2}\W*$", re.I)
+
+
+def _request_span(request_words: str, text: str) -> tuple[int, int] | None:
+    """The request as Gemini copied it, if those exact words are in the message and they ask Baymaxz to do something.
+
+    No list of phrasings: the words must be in the message, must contain a verb that asks for something to be kept or
+    asked later, and must be addressed to Baymaxz. Reported speech and "don't ask" are refused, as in _find_request."""
+    wanted = _tidy_message(request_words).strip(" .,!?:;\"'")
+    if not wanted:
+        return None
+    found = re.search(rf"(?<!\w){re.escape(wanted)}(?!\w)", text, re.I)
+    if not found or not (_REQUEST_VERBS.search(wanted) and _ASKS_BAYMAXZ.search(wanted)):
+        return None
+    before = re.split(r"[.!?;]", text[:found.start()])[-1]  # the same sentence only
+    if _ASKS_NOT_TO.search(wanted) or _SOMEONE_ELSE_SAID_IT.search(text[:found.start()]) or _OTHER_PERSON_ASKS.search(before):
+        return None
+    return found.span()
 
 
 def _find_subject(subject: str, text: str, request: tuple[int, int]) -> tuple[int, int] | None:
@@ -130,7 +163,7 @@ def decide(intent: RememberIntent, message: str, today: date) -> Decision:
 
     if _ASKS_NOT_TO.search(text):
         return refuse("it sounded as if you didn't want me to")
-    request = _find_request(text)
+    request = _request_span(intent.request_words, text) or _find_request(text)
     if not request:
         return refuse(NOT_SURE)
     span = _find_subject(intent.subject, text, request)
@@ -152,8 +185,22 @@ def decide(intent: RememberIntent, message: str, today: date) -> Decision:
 
     if REPEATS.search(text[request[0]:]):
         return refuse(ONE_AT_A_TIME)
+    # "How it went" is asked after the event. Gemini's reading counts too, so paraphrases such as "afterwards" work,
+    # but only the day moves, and only when the event day is really named in the message.
+    purpose = "how_it_went" if intent.asks_how_it_went or HOW_IT_WENT.search(text[request[0]:]) else "check_in"
+    named_before_request = {day for place, day in _days(text, today) if place < request[0]}
+    no_day_of_its_own = not any(place >= request[0] for place, _ in _days(text, today))
+    if purpose == "how_it_went" and no_day_of_its_own and len(named_before_request) == 1 and None not in named_before_request:
+        (event,) = named_before_request
+        if event >= today:  # "I have an interview tomorrow. Ask me how it went." is asked the day after it
+            return Decision("check_in", subject, event + timedelta(days=1), intent.note_type, text, needs_a_day=False,
+                            event_date=event, purpose=purpose)
     day, problem = _choose_day(intent.when, text, request, span, today)
-    return Decision("check_in", subject, day, intent.note_type, text, problem, needs_a_day=problem == WHICH_DAY)
+    event_date = None
+    if purpose == "how_it_went" and day and no_day_of_its_own and intent.when.strip():
+        day, event_date = day + timedelta(days=1), day  # Gemini named the event day in "when". With no day at all, nothing moves
+    return Decision("check_in", subject, day, intent.note_type, text, problem, needs_a_day=problem == WHICH_DAY,
+                    event_date=event_date, purpose=purpose)
 
 
 def _days(text: str, today: date) -> list[tuple[int, date | None]]:
@@ -171,7 +218,7 @@ def _choose_day(when: str, text: str, request: tuple[int, int], span: tuple[int,
         # A day they mentioned, which Gemini did not take as the day to ask, is not ours to choose either.
         if everywhere or SOME_OTHER_DAY.search(text[request[0]:]):
             return None, WHICH_DAY
-        return today, ""  # no day at all means the next time Baymax is opened
+        return today, ""  # no day at all means the next time Baymaxz is opened
     chosen = {day for _, day in _days(when, today)} if when.lower() in text.lower() else set()
     if len(chosen) != 1 or None in chosen or (with_the_request and with_the_request != chosen):
         return None, WHICH_DAY
@@ -194,7 +241,8 @@ def save(decision: Decision, saved_memory, had_crisis: bool) -> str:
 
     def work(store: MemoryStore) -> tuple[Memory | None, bool]:
         if decision.intent == "check_in":
-            return store.save_check_in(decision.subject, decision.said, decision.day, conversation_had_crisis=had_crisis, suggested=suggested)
+            return store.save_check_in(decision.subject, decision.said, decision.day, conversation_had_crisis=had_crisis, suggested=suggested,
+                                       event_date=decision.event_date, purpose=decision.purpose)
         return store.save_fact(decision.subject, decision.said, conversation_had_crisis=had_crisis, day=decision.day, suggested=suggested)
 
     try:
@@ -204,7 +252,7 @@ def save(decision: Decision, saved_memory, had_crisis: bool) -> str:
     if not is_new:
         return not_saved("I already have that. /memory shows it")
     if decision.intent == "check_in":
-        return saved_check_in(memory, decision.day, saved_memory.today)
+        return saved_check_in(memory, decision.day, saved_memory.today, decision.purpose)
     return saved_fact(memory)
 
 
@@ -213,8 +261,10 @@ def not_saved(reason: str) -> str:
     return f"[Not saved: {reason[:-1] if reason.endswith('.') and not reason.endswith('...') else reason}]"
 
 
-def saved_check_in(memory: Memory | None, day: date, today: date) -> str:
+def saved_check_in(memory: Memory | None, day: date, today: date, purpose: str = "check_in") -> str:
     when = "the next time you open me" if day <= today else day_name(day)
+    if purpose == "how_it_went":
+        return f"[Saved: {_quote(memory)}, I'll ask how it went from {when}]"
     return f"[Saved: {_quote(memory)}, I'll ask from {when}]"
 
 

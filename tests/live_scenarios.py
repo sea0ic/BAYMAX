@@ -8,9 +8,9 @@ import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 
-from baymax.conversation import Conversation
-from baymax.gemini_brain import GeminiBrain
-from baymax.settings import load_settings
+from baymaxz.conversation import Conversation
+from baymaxz.gemini_brain import GeminiBrain
+from baymaxz.settings import load_settings
 
 SECONDS_BETWEEN_REQUESTS = 4.5  # stays inside the free per-minute limit
 SCENARIOS = {
@@ -45,7 +45,7 @@ def hold(item):
     lines = [f"=== {name}"]
     for message in messages:
         reply = conversation.respond(message)
-        lines.append(f"You:    {message}\nBaymax: {reply.text}\n        [{len(reply.text.split())} words, {reply.mode or 'no mode'}, {reply.source}" + (f"; notes offered: {', '.join(reply.notes_offered)}" if reply.notes_offered else "") + (f"; faults: {', '.join(reply.faults_found)}" if reply.faults_found else "") + "]")
+        lines.append(f"You:    {message}\nBaymaxz: {reply.text}\n        [{len(reply.text.split())} words, {reply.mode or 'no mode'}, {reply.source}" + (f"; notes offered: {', '.join(reply.notes_offered)}" if reply.notes_offered else "") + (f"; faults: {', '.join(reply.faults_found)}" if reply.faults_found else "") + "]")
     return "\n".join(lines)
 
 

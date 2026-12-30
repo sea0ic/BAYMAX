@@ -5,11 +5,11 @@ import unittest
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
-from baymax.conversation import Conversation
-from baymax.gemini_brain import BrainReply
-from baymax.memory import MemoryStore, SavedMemory
-from baymax.memory_commands import MemoryCommands
-from baymax.modes import Mode
+from baymaxz.conversation import Conversation
+from baymaxz.gemini_brain import BrainReply
+from baymaxz.memory import MemoryStore, SavedMemory
+from baymaxz.memory_commands import MemoryCommands
+from baymaxz.modes import Mode
 from tests.test_conversation import SETTINGS, StandInBrain
 
 START = datetime(2027, 1, 4, 12, tzinfo=timezone.utc)
@@ -236,7 +236,7 @@ class YesterdayTests(RepliesTestCase):
 class PastPlanTests(RepliesTestCase):
     PLAN = "My interview is on 6 January"
 
-    def test_baymax_asks_once_when_he_says_hello(self):
+    def test_baymaxz_asks_once_when_he_says_hello(self):
         self.save(self.PLAN, topic="plans", event_date=date(2027, 1, 6))
         self.assertIn("How are you today", self.start().greet())
         self.now = START + timedelta(days=4)

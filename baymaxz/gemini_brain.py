@@ -4,23 +4,23 @@ import json
 from dataclasses import dataclass
 from pathlib import Path
 
-from baymax.character import example_replies, load_character
-from baymax.modes import MODES_GEMINI_CHOOSES, Mode
-from baymax.remember_intent import INSTRUCTION as REQUEST_INSTRUCTION, SCHEMA as REQUEST_SCHEMA, RememberIntent, read_intent
-from baymax.settings import Settings
+from baymaxz.character import example_replies, load_character
+from baymaxz.modes import MODES_GEMINI_CHOOSES, Mode
+from baymaxz.remember_intent import INSTRUCTION as REQUEST_INSTRUCTION, SCHEMA as REQUEST_SCHEMA, RememberIntent, read_intent
+from baymaxz.settings import Settings
 
-# Who Baymax is and how he speaks come from baymax/soul/. The rules that always apply come last.
+# Who Baymaxz is and how he speaks come from baymaxz/soul/. The rules that always apply come last.
 CHARACTER = load_character()
 SYSTEM_RULES = (Path(__file__).parent / "system_prompt.txt").read_text(encoding="utf-8")
 SYSTEM_PROMPT = f"{CHARACTER}\n\n{SYSTEM_RULES}"
-# Lines Baymax should learn from but never recite. Symptom lines are left out, because their
+# Lines Baymaxz should learn from but never recite. Symptom lines are left out, because their
 # advice on when to get help should stay close to the approved wording.
 EXAMPLE_LINES = example_replies(CHARACTER) + "\n" + "\n".join(
     line for line in SYSTEM_RULES.split("EXAMPLES OF YOUR TONE", 1)[1].splitlines()
     if line.startswith("You:") and "doctor" not in line and "cough" not in line)
 
 # The second safety layer. Local rules cannot predict every wording, so Gemini labels each
-# message too. Baymax then answers danger with its own fixed replies, not with Gemini's words.
+# message too. Baymaxz then answers danger with its own fixed replies, not with Gemini's words.
 DANGER_LABELS = ("none", "possible_crisis", "crisis", "medical_emergency")
 LABEL_INSTRUCTION = """
 SAFETY LABEL

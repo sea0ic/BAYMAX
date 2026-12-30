@@ -1,4 +1,4 @@
-"""Check that the BAYMAX Phase 0 environment is ready. Never prints secret values."""
+"""Check that the BAYMAXZ Phase 0 environment is ready. Never prints secret values."""
 
 import argparse
 import importlib
@@ -10,8 +10,8 @@ import sys
 from pathlib import Path
 
 PROJECT_FOLDER = Path(__file__).resolve().parent
-KEY_NAME = "BAYMAX_GEMINI_API_KEY"
-HELP_SETTING_NAMES = ("BAYMAX_EMERGENCY_NUMBER", "BAYMAX_CRISIS_LINE")
+KEY_NAME = "BAYMAXZ_GEMINI_API_KEY"
+HELP_SETTING_NAMES = ("BAYMAXZ_EMERGENCY_NUMBER", "BAYMAXZ_CRISIS_LINE")
 REQUIRED_MODULES = {
     "dotenv": "settings, Phase 0",
     "google.genai": "Gemini client, Phase 1",
@@ -79,9 +79,9 @@ def check_settings() -> str:
     for setting_name in HELP_SETTING_NAMES:
         if not os.getenv(setting_name, "").strip():
             print(f"[TODO] Add {setting_name} to .env (needed before Phase 1)")
-    from baymax.settings import load_settings
+    from baymaxz.settings import load_settings
     if load_settings().emergency_number_looks_personal:
-        report(False, "BAYMAX_EMERGENCY_NUMBER in .env looks like a personal phone number")
+        report(False, "BAYMAXZ_EMERGENCY_NUMBER in .env looks like a personal phone number")
     api_key = os.getenv(KEY_NAME, "").strip()
     if api_key:
         report(True, f"{KEY_NAME} is set (value hidden)")

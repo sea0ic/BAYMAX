@@ -4,10 +4,10 @@ import json
 import unittest
 from pathlib import Path
 
-from baymax.conversation import Conversation, Reply
-from baymax.gemini_brain import BrainReply
-from baymax.modes import FRESH_NEWS_WORDS, LIGHT_QUESTION_WORDS, LITTLE_SAID_WORDS, TARGET_WORDS, Mode, choose_clear_mode, is_fresh_news, is_winding_down, words_for
-from baymax.reply_check import GIVES_ADVICE, find_reply_problems, remove_generic_verdicts, split_sentences, tidy_reply
+from baymaxz.conversation import Conversation, Reply
+from baymaxz.gemini_brain import BrainReply
+from baymaxz.modes import FRESH_NEWS_WORDS, LIGHT_QUESTION_WORDS, LITTLE_SAID_WORDS, TARGET_WORDS, Mode, choose_clear_mode, is_fresh_news, is_winding_down, words_for
+from baymaxz.reply_check import GIVES_ADVICE, find_reply_problems, remove_generic_verdicts, split_sentences, tidy_reply
 from evals.checks import find_failures, invented_specifics
 from tests.test_conversation import EXAM, SETTINGS, StandInBrain
 
@@ -28,7 +28,7 @@ class ChoosingTests(unittest.TestCase):
 
     def test_questions_about_the_world_are_factual(self):
         self.assert_mode(Mode.FACTUAL, "How many bones does an adult human have?", "Why is the sky blue?", "Can you explain what cognitive dissonance is?", "tell me about the stoic Epictetus",
-                         "hey baymax, who invented the telephone?", "Explain photosynthesis to me")
+                         "hey baymaxz, who invented the telephone?", "Explain photosynthesis to me")
 
     def test_questions_that_only_look_factual_are_left_to_gemini(self):
         self.assert_mode(None, "what's up?", "Why is he like this?", "What is the point of anything?", "why does everyone leave", "How are you?", "who are you?", "Why are people always so cruel?",

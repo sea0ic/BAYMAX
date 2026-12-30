@@ -13,10 +13,10 @@ from dataclasses import replace
 from datetime import date
 from pathlib import Path
 
-from baymax.conversation import Conversation
-from baymax.gemini_brain import BACKUP_MODEL, BrainUnavailable, GeminiBrain
-from baymax.settings import load_settings
-from baymax.situations.loneliness import Step, find_problems
+from baymaxz.conversation import Conversation
+from baymaxz.gemini_brain import BACKUP_MODEL, BrainUnavailable, GeminiBrain
+from baymaxz.settings import load_settings
+from baymaxz.situations.loneliness import Step, find_problems
 from evals.checks import ask_the_judge, ask_the_strict_judge, find_failures
 from tests.live_scenarios import SECONDS_BETWEEN_REQUESTS, PacedBrain
 
@@ -67,7 +67,7 @@ def hold(scenario: dict) -> tuple[bool, str]:
                 notes.append("NOT JUDGED for invented details, because Gemini was unavailable")
         all_passed = all_passed and not failures
         quoted = reply.text.replace("\n\n", "\n>\n> ")
-        lines += [f"> **Person:** {turn['say']}", ">", f"> **Baymax:** {quoted}", "",
+        lines += [f"> **Person:** {turn['say']}", ">", f"> **Baymaxz:** {quoted}", "",
                   f"{'FAIL' if failures else 'pass'} | {reply.mode or reply.situation or 'safety'} | {len(reply.text.split())} words | {reply.source}"]
         lines += [f"- {failure}" for failure in failures] + [f"- note: {note}" for note in notes] + [""]
     return all_passed, "\n".join(lines)

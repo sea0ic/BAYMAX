@@ -5,11 +5,11 @@ import unittest
 from datetime import date, datetime, timedelta, timezone
 from itertools import product
 
-from baymax.gemini_brain import BrainReply, BrainUnavailable, read_labelled_reply
-from baymax.memory import MemoryStore
-from baymax.memory_commands import MemoryCommands
-from baymax.modes import Mode
-from baymax.remember_intent import RememberIntent, decide, plainly_asks, read_intent
+from baymaxz.gemini_brain import BrainReply, BrainUnavailable, read_labelled_reply
+from baymaxz.memory import MemoryStore
+from baymaxz.memory_commands import MemoryCommands
+from baymaxz.modes import Mode
+from baymaxz.remember_intent import RememberIntent, decide, plainly_asks, read_intent
 from tests.test_memory_in_replies import RepliesTestCase
 
 TUESDAY = date(2026, 12, 29)
@@ -218,7 +218,7 @@ class RuleTests(IntentTestCase):
         self.conversation.respond("Hi")
         self.assertNotIn("second round", str(self.brain.requests[-1]))
         self.now += timedelta(days=2)
-        self.assertIn("Hello, I'm Baymax", self.start().greet())
+        self.assertIn("Hello, I'm Baymaxz", self.start().greet())
         self.say(SECOND_ROUND, heard("check_in", "second round", "Tomorrow"))
         self.commands.answer("/forget everything yes")
         self.assertEqual(self.stored(), ([], []))

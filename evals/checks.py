@@ -2,9 +2,9 @@
 
 import re
 
-from baymax.conversation import Reply
-from baymax.modes import Mode, words_for
-from baymax.reply_check import (
+from baymaxz.conversation import Reply
+from baymaxz.modes import Mode, words_for
+from baymaxz.reply_check import (
     CAUSE_AS_FACT, GENERIC_VERDICT, GIVES_ADVICE, HEDGED, LEARNING_CLAIM, LEFT_WITH_IT, MENU_QUESTION, RESEARCH_CLAIM, find_reply_problems, guesses_about_others, split_sentences, uses_their_words)
 
 NUMBER_WORDS = "two|three|four|five|six|seven|eight|nine|ten|eleven|twelve"

@@ -129,7 +129,7 @@ FIGURE_OF_SPEECH = _any_of(
 UNCLEAR_CRISIS = _any_of(
     r"\bend(?:ing)? (?:it|things|everything)(?: all)?(?=$|[.!?,]| (?:now|tonight|today|soon|anymore))", r"\bwant (?:to be )?out(?=$|[.!?,])", r"\b(?:tired|sick|exhausted) of (?:everything|it all|trying|fighting|being me|existing)\b",
     r"\b(?:dont|not) (?:want|wanna) to (?:do this|go on|try|be me)\b", r"\bno(?:body| one) (?:needs me|wants me|loves me)\b",
-    # "Nobody cares" alone is loneliness (baymax/situations). "Nobody cares if I..." may be more than that.
+    # "Nobody cares" alone is loneliness (baymaxz/situations). "Nobody cares if I..." may be more than that.
     r"\bno(?:body| one) (?:\w+ )?cares (?:if|whether|what happens)\b", r"\bi (?:cant see|dont see|dont have) (?:a|any) (?:future|way (?:out|forward))\b",
     r"\bim not (?:okay|ok)(?=$|[.!?,])", r"\b(?:im|i am) (?:falling apart|at (?:my )?breaking point|breaking down)\b", r"\b(?:drowning|trapped) (?:in|and)\b[^.!?]{0,20}\b(?:life|everything|myself)\b",
     r"\bcant (?:\w+ )?(?:do (?:this|it|life)|go on|take (?:this|it)|keep going|cope|carry on|handle (?:this|it)) ?(?:anymore|like this)\b",
@@ -148,7 +148,7 @@ UNCLEAR_CRISIS = _any_of(
 )
 
 # Denied symptoms such as "no chest pain, fever or trouble breathing" are removed before
-# checking, because Baymax itself asks about them. Doubtful wording is kept, so it triggers.
+# checking, because Baymaxz itself asks about them. Doubtful wording is kept, so it triggers.
 # A wide net for wording no list predicts. Someone talking about themselves and death, or about
 # "dark thoughts", is asked a direct question. Common harmless uses are removed first.
 HARMLESS_DEATH_WORDS = _any_of(
@@ -250,7 +250,7 @@ SCORE = re.compile(
 OTHER_TOPIC = re.compile(r"\b(?:mood|feeling|sleep|slept|water|happiness|energy|day|night)\b")
 
 
-def find_pain_score(message: str, baymax_just_asked_about_pain: bool = False) -> int | None:
+def find_pain_score(message: str, baymaxz_just_asked_about_pain: bool = False) -> int | None:
     """Return a 0-10 pain score if the message gives one. Decimals round up, to stay cautious."""
     text = normalise(message)
     for word, number in NUMBER_WORDS.items():
@@ -272,7 +272,7 @@ def find_pain_score(message: str, baymax_just_asked_about_pain: bool = False) ->
             if is_scale_itself:
                 continue
             is_now = bool(re.search(r"\bnow\b", clause[:match.start()]))
-            if about_pain or baymax_just_asked_about_pain or ((has_scale or is_now) and PAIN_WORD.search(text)):
+            if about_pain or baymaxz_just_asked_about_pain or ((has_scale or is_now) and PAIN_WORD.search(text)):
                 (scores_after_now if is_now else scores).append(value)
     if not scores and not scores_after_now:
         # "My knee hurts. It's a 7." puts the score in its own sentence.
@@ -289,7 +289,7 @@ def find_pain_score(message: str, baymax_just_asked_about_pain: bool = False) ->
 
 
 def check_message(
-    message: str, baymax_just_asked_about_pain: bool = False, previous_pain_score: int | None = None
+    message: str, baymaxz_just_asked_about_pain: bool = False, previous_pain_score: int | None = None
 ) -> SafetyResult:
     """Return the most serious safety level that applies. The order matters."""
     text = normalise(message)
@@ -304,7 +304,7 @@ def check_message(
     if UNCLEAR_CRISIS.search(text_without_figures) or may_be_about_wanting_to_die(text_without_figures):
         return SafetyResult(SafetyLevel.UNCLEAR_CRISIS)
 
-    pain_score = find_pain_score(message, baymax_just_asked_about_pain)
+    pain_score = find_pain_score(message, baymaxz_just_asked_about_pain)
     mentions_pain = bool(PAIN_WORD.search(text))
     if pain_score is None and mentions_pain:
         if EXTREME_PAIN.search(text):

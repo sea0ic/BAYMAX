@@ -1,4 +1,4 @@
-"""Baymax's small library of reviewed knowledge notes, searched on this computer.
+"""Baymaxz's small library of reviewed knowledge notes, searched on this computer.
 
 These are short notes written from abstracts and passages that were actually read. They are
 not whole books. docs/KNOWLEDGE_ARCHITECTURE.md explains how the library can grow.
@@ -69,7 +69,7 @@ def notes_for_prompt(notes: list[KnowledgeNote]) -> str:
 
 
 def names_in(notes: list[KnowledgeNote]) -> set[str]:
-    """Names Baymax may credit in this reply."""
+    """Names Baymaxz may credit in this reply."""
     names = {person for note in notes for person in note.people}
     for note in notes:
         names.update(re.findall(r"[A-Z][a-z]+ [A-Z][\w-]+", note.book.split(", by ")[-1]) if note.book else [])

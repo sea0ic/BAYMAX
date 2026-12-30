@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>BAYMAX — Build Plan & Progress Tracker</title>
+<title>BAYMAXZ — Build Plan & Progress Tracker</title>
 <style>
   :root{
     --bg:#f2f8f8; --card:#ffffff; --ink:#1e3336; --muted:#5e7579;
@@ -99,7 +99,7 @@
 <div class="top">
   <div class="brand">
     <div class="orb"></div>
-    <div><h1>BAYMAX</h1><p>Personal Health &amp; Well-being Companion · Build Plan</p></div>
+    <div><h1>BAYMAXZ</h1><p>Personal Health &amp; Well-being Companion · Build Plan</p></div>
   </div>
   <div class="progress-wrap">
     <div class="bar"><span id="bar"></span></div>
@@ -121,7 +121,7 @@
   <div class="panel active" id="roadmap">
     <div class="hero">
       <h2>From idea to a live talking companion</h2>
-      <p>A voice-first, Baymax-like companion on your desktop that checks in on your water, mood and pain, remembers patterns over time, talks with you calmly, and nudges you toward real medical help when physical pain gets too much. Tick off tasks as you go — your progress is saved in this browser automatically.</p>
+      <p>A voice-first, Baymaxz-like companion on your desktop that checks in on your water, mood and pain, remembers patterns over time, talks with you calmly, and nudges you toward real medical help when physical pain gets too much. Tick off tasks as you go — your progress is saved in this browser automatically.</p>
       <div class="chips">
         <span class="chip">Voice-first, not a chatbot</span>
         <span class="chip">Free Google Gemini API (personal key)</span>
@@ -153,30 +153,30 @@
     <table>
       <thead><tr><th>Piece</th><th>Tool</th><th>Why this choice</th></tr></thead>
       <tbody>
-        <tr><td><b>Brain (runtime)</b></td><td><code>Google Gemini API</code> (free tier)</td><td>Free for personal use; generates Baymax's calm, caring replies when you talk to it. Uses your personal key only.</td></tr>
+        <tr><td><b>Brain (runtime)</b></td><td><code>Google Gemini API</code> (free tier)</td><td>Free for personal use; generates Baymaxz's calm, caring replies when you talk to it. Uses your personal key only.</td></tr>
         <tr><td><b>Build tool</b></td><td><code>Claude Code</code></td><td>Scaffolds the project, writes and debugs every phase's code, and explains the principles as it builds. Not the runtime brain.</td></tr>
         <tr><td><b>Language</b></td><td><code>Python</code></td><td>Best-supported ecosystem for local speech, scheduling and desktop apps; easy to learn hands-on.</td></tr>
         <tr><td><b>Listening (STT)</b></td><td><code>faster-whisper</code> (local)</td><td>Runs on your machine — private, offline, no per-minute cloud cost. Turns your voice into text.</td></tr>
-        <tr><td><b>Speaking (TTS)</b></td><td><code>edge-tts</code></td><td>Free, natural, calm voice to speak Baymax's replies aloud.</td></tr>
+        <tr><td><b>Speaking (TTS)</b></td><td><code>edge-tts</code></td><td>Free, natural, calm voice to speak Baymaxz's replies aloud.</td></tr>
         <tr><td><b>Memory</b></td><td><code>SQLite</code> (local file)</td><td>Simple, zero-server database to log mood, water, sleep, pain and spot patterns over time. All data stays local.</td></tr>
         <tr><td><b>Check-ins</b></td><td><code>APScheduler</code></td><td>Runs proactive morning/evening check-ins on a schedule you control.</td></tr>
-        <tr><td><b>Desktop app</b></td><td><code>PyQt6</code></td><td>Gives Baymax a real window and gentle on-screen presence, later once the voice loop works.</td></tr>
+        <tr><td><b>Desktop app</b></td><td><code>PyQt6</code></td><td>Gives Baymaxz a real window and gentle on-screen presence, later once the voice loop works.</td></tr>
       </tbody>
     </table>
-    <div class="note"><b>Project folder:</b> <code>C:\Users\MI\Documents\TECH PROJECTS\BayMax</code> — a personal project, kept separate from company workspaces.</div>
+    <div class="note"><b>Project folder:</b> <code>C:\Users\MI\Documents\TECH PROJECTS\BayMaxz</code> — a personal project, kept separate from company workspaces.</div>
   </div>
 
   <!-- CLAUDE CODE -->
   <div class="panel" id="claude">
     <div class="hero">
       <h2>What Claude Code is for</h2>
-      <p>Claude Code is the <b>constructor</b>, not Baymax's brain. It's the tool we use to build, run and refine the app; when you actually talk to Baymax, it's the free Google Gemini API answering through your own key.</p>
+      <p>Claude Code is the <b>constructor</b>, not Baymaxz's brain. It's the tool we use to build, run and refine the app; when you actually talk to Baymaxz, it's the free Google Gemini API answering through your own key.</p>
     </div>
     <div class="grid">
       <div class="card">
         <h4>Scaffolding &amp; code</h4>
         <ul>
-          <li>Creates the project structure in the BayMax folder</li>
+          <li>Creates the project structure in the BayMaxz folder</li>
           <li>Writes each phase's Python code: chat core, SQLite memory, voice-in, voice-out, talking loop, scheduler, safety rules, desktop window</li>
         </ul>
       </div>
@@ -197,7 +197,7 @@
       <div class="card">
         <h4>Not the runtime brain</h4>
         <ul>
-          <li>When Baymax talks to you, replies come from the free Google Gemini API via your personal key</li>
+          <li>When Baymaxz talks to you, replies come from the free Google Gemini API via your personal key</li>
           <li>No employer token, no extra cost beyond the Claude Code access you already have</li>
         </ul>
       </div>
@@ -208,7 +208,7 @@
   <div class="panel" id="principles">
     <div class="hero">
       <h2>Vision, principles &amp; safety</h2>
-      <p>These are the rules that make it Baymax rather than a generic assistant or a chatbot. Every phase is checked against them.</p>
+      <p>These are the rules that make it Baymaxz rather than a generic assistant or a chatbot. Every phase is checked against them.</p>
     </div>
     <div class="grid">
       <div class="card">
@@ -235,7 +235,7 @@
     <div class="card" style="margin-top:16px">
       <h4>Safety boundary (non-negotiable)</h4>
       <ul>
-        <li>Baymax is a <b>wellbeing companion, not a medical provider</b> — it never diagnoses or prescribes.</li>
+        <li>Baymaxz is a <b>wellbeing companion, not a medical provider</b> — it never diagnoses or prescribes.</li>
         <li>When <b>physical pain gets too much</b> (high pain score or worsening trend), it suggests seeking real medical help.</li>
         <li>When it detects <b>crisis language</b>, it stops trying to handle it alone and points to real human help / emergency resources.</li>
         <li>Check-in schedule is <b>user-controlled</b> — you decide if and when it reaches out, with quiet hours.</li>
@@ -244,7 +244,7 @@
     <div class="card" style="margin-top:16px">
       <h4>Future public release — Bring Your Own Key (BYOK)</h4>
       <ul>
-        <li>If Baymax is ever opened to other people, <b>each user supplies their own API key or AI subscription</b> instead of one key owned by you.</li>
+        <li>If Baymaxz is ever opened to other people, <b>each user supplies their own API key or AI subscription</b> instead of one key owned by you.</li>
         <li>Their health conversations go straight from their machine to their provider under their own key — <b>no health data is stored or seen by you</b>, and there is no usage cost to you.</li>
         <li>Offer a <b>local-model option</b> (e.g. Ollama) for users who want zero cloud, and clearly disclose where data goes (Google / Microsoft edge-tts).</li>
         <li>Recorded as a <b>future requirement in DESIGN.md</b> — do not build during Phase 0/1; personal free Gemini use now with real health details kept minimal.</li>
@@ -252,7 +252,7 @@
     </div>
   </div>
 
-  <div class="foot">BAYMAX build plan · saved locally in this browser · tick tasks freely as you build</div>
+  <div class="foot">BAYMAXZ build plan · saved locally in this browser · tick tasks freely as you build</div>
 </main>
 
 <script>
@@ -263,10 +263,10 @@ const PHASES = [
     why:"Getting the persona and boundaries right first prevents rebuilding the brain later; principles are cheaper to set on paper than in code.",
     dep:"None — starting point",
     tasks:[
-      ["Write Baymax's personality & system prompt","calm, non-judgmental, checks in, 1–10 questions, never diagnoses"],
+      ["Write Baymaxz's personality & system prompt","calm, non-judgmental, checks in, 1–10 questions, never diagnoses"],
       ["Define safety & escalation rules","when physical pain is high or crisis language appears, point to real help"],
       ["Design the memory schema","mood, water, sleep, pain, habits, notes + timestamp"],
-      ["Create project folder & Python virtual environment","C:\\Users\\MI\\Documents\\TECH PROJECTS\\BayMax"],
+      ["Create project folder & Python virtual environment","C:\\Users\\MI\\Documents\\TECH PROJECTS\\BayMaxz"],
       ["Get a personal free Google Gemini API key","personal key only — never an employer token"],
       ["Set up requirements.txt & version control","clear descriptive names, clean structure"]
     ],
@@ -274,7 +274,7 @@ const PHASES = [
   },
   {
     n:1, title:"Conversational Core (Text MVP)", short:"Chat Core",
-    sub:"A working Baymax brain you can talk to in the terminal.",
+    sub:"A working Baymaxz brain you can talk to in the terminal.",
     why:"Prove the persona and safety behaviour in the simplest surface first, so personality is solid before adding voice or UI.",
     dep:"Depends on Phase 0",
     tasks:[
@@ -283,11 +283,11 @@ const PHASES = [
       ["Add the safety filter for crisis & medical escalation","trigger real-help suggestions when needed"],
       ["Test persona consistency across several conversations","warm, non-judgmental, never diagnoses"]
     ],
-    deliv:"A text conversations with a stable Baymax personality and safety guardrails."
+    deliv:"A text conversations with a stable Baymaxz personality and safety guardrails."
   },
   {
     n:2, title:"Local Memory & Pattern Tracking", short:"Memory",
-    sub:"Baymax starts remembering and noticing patterns over time.",
+    sub:"Baymaxz starts remembering and noticing patterns over time.",
     why:"Memory is what turns a one-off chat into a companion that 'keeps tabs' and can say you've felt low three days this week.",
     dep:"Depends on Phase 1",
     tasks:[
@@ -300,7 +300,7 @@ const PHASES = [
   },
   {
     n:3, title:"Voice Input (Listening)", short:"Voice In",
-    sub:"Talk to Baymax instead of typing.",
+    sub:"Talk to Baymaxz instead of typing.",
     why:"Local speech recognition keeps health talk private and avoids cloud transcription costs, fitting the free/private goal.",
     dep:"Depends on Phase 2",
     tasks:[
@@ -308,19 +308,19 @@ const PHASES = [
       ["Build microphone capture with push-to-talk / wake trigger","you control when it listens"],
       ["Transcribe speech to text and pass it into the core","voice → text → Gemini"]
     ],
-    deliv:"Baymax can hear and understand your spoken words."
+    deliv:"Baymaxz can hear and understand your spoken words."
   },
   {
     n:4, title:"Voice Output (Speaking)", short:"Voice Out",
-    sub:"Baymax answers out loud in a calm voice.",
-    why:"A gentle spoken voice is central to the Baymax feeling — caring and present rather than a wall of text.",
+    sub:"Baymaxz answers out loud in a calm voice.",
+    why:"A gentle spoken voice is central to the Baymaxz feeling — caring and present rather than a wall of text.",
     dep:"Depends on Phase 3",
     tasks:[
       ["Set up edge-tts with a calm voice","free, natural speech"],
       ["Play replies aloud with gentle pacing","soft, unhurried delivery"],
       ["Add voice settings","volume, speed, mute"]
     ],
-    deliv:"Baymax speaks its replies aloud."
+    deliv:"Baymaxz speaks its replies aloud."
   },
   {
     n:5, title:"The Full Talking Loop", short:"Talking Loop",
@@ -333,12 +333,12 @@ const PHASES = [
       ["Handle interrupts / barge-in","you can stop it mid-reply"],
       ["Tune latency so conversation feels natural","quick, calm responses"]
     ],
-    deliv:"A working voice-first conversation with Baymax."
+    deliv:"A working voice-first conversation with Baymaxz."
   },
   {
     n:6, title:"Scheduled & Proactive Check-ins", short:"Check-ins",
-    sub:"Baymax reaches out on its own — water, mood, pain.",
-    why:"Proactive check-ins are the defining Baymax trait: it cares for you without you having to ask.",
+    sub:"Baymaxz reaches out on its own — water, mood, pain.",
+    why:"Proactive check-ins are the defining Baymaxz trait: it cares for you without you having to ask.",
     dep:"Depends on Phase 5",
     tasks:[
       ["Set up APScheduler for morning & evening routines","background scheduling"],
@@ -346,12 +346,12 @@ const PHASES = [
       ["Make the schedule user-configurable","on/off and times you choose"],
       ["Add quiet hours & snooze","check-ins respect your time"]
     ],
-    deliv:"Baymax proactively checks in on a schedule you control."
+    deliv:"Baymaxz proactively checks in on a schedule you control."
   },
   {
     n:7, title:"Health, Well-being & Safety Features", short:"Health & Safety",
     sub:"Deeper tracking and firm medical-escalation boundaries.",
-    why:"Trust matters most with health data: clear escalation and hard 'no diagnosis' rules protect you and keep Baymax a safe companion.",
+    why:"Trust matters most with health data: clear escalation and hard 'no diagnosis' rules protect you and keep Baymaxz a safe companion.",
     dep:"Depends on Phase 6",
     tasks:[
       ["Add symptom & pain logging with a simple trend view","see how you've been over time"],
@@ -363,17 +363,17 @@ const PHASES = [
     deliv:"A trustworthy wellbeing companion with clear safety guardrails."
   },
   {
-    n:8, title:"Desktop App & Baymax Presence", short:"Desktop App",
-    sub:"Give Baymax a gentle on-screen home.",
+    n:8, title:"Desktop App & Baymaxz Presence", short:"Desktop App",
+    sub:"Give Baymaxz a gentle on-screen home.",
     why:"A real window with a calm presence makes it feel like a companion in the room, layered onto a brain and voice that already work.",
     dep:"Depends on Phase 7",
     tasks:[
-      ["Build the PyQt6 main window with soft Baymax visuals","clean, calm interface"],
+      ["Build the PyQt6 main window with soft Baymaxz visuals","clean, calm interface"],
       ["Add presence animation & greeting on launch","welcomes you when you open it"],
       ["Add controls: Talk now, Check-in now, History, Settings","quick access to core actions"],
       ["Optional: system tray & start-on-login","always reachable"]
     ],
-    deliv:"A desktop app that feels like Baymax is present with you."
+    deliv:"A desktop app that feels like Baymaxz is present with you."
   },
   {
     n:9, title:"Hardening, Testing & Live Launch", short:"Live Launch",
@@ -383,15 +383,15 @@ const PHASES = [
     tasks:[
       ["Add error handling & offline fallback","graceful behaviour when a service is down"],
       ["Write tests for memory, safety and the voice loop","protect the critical paths"],
-      ["Create a one-click launcher","open Baymax without fuss"],
+      ["Create a one-click launcher","open Baymaxz without fuss"],
       ["Run a daily-use trial and tune persona, schedule & voice","shape it around how you actually live"],
-      ["Go live on your desktop","Baymax is your everyday companion"]
+      ["Go live on your desktop","Baymaxz is your everyday companion"]
     ],
-    deliv:"A stable, personal Baymax running live on your desktop."
+    deliv:"A stable, personal Baymaxz running live on your desktop."
   }
 ];
 
-const KEY = "baymax_plan_checks_v1";
+const KEY = "baymaxz_plan_checks_v1";
 let checks = {};
 try { checks = JSON.parse(localStorage.getItem(KEY)) || {}; } catch(e){ checks = {}; }
 

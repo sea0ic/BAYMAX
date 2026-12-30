@@ -2,13 +2,13 @@
 
 import unittest
 
-from baymax.conversation import Conversation
-from baymax.character import SOUL_FOLDER, load_character
-from baymax.gemini_brain import SYSTEM_PROMPT, SYSTEM_RULES, BrainReply, BrainUnavailable, GeminiBrain, read_labelled_reply
-from baymax.knowledge import all_notes, find_notes, names_in, notes_for_prompt
-from baymax.modes import EXPLANATION_WORDS, TARGET_WORDS, Mode
-from baymax.reply_check import SAFE_FALLBACK_REPLY, AllowedSources, find_reply_problems, remove_problem_sentences, tidy_reply
-from baymax.settings import PROJECT_FOLDER, Settings
+from baymaxz.conversation import Conversation
+from baymaxz.character import SOUL_FOLDER, load_character
+from baymaxz.gemini_brain import SYSTEM_PROMPT, SYSTEM_RULES, BrainReply, BrainUnavailable, GeminiBrain, read_labelled_reply
+from baymaxz.knowledge import all_notes, find_notes, names_in, notes_for_prompt
+from baymaxz.modes import EXPLANATION_WORDS, TARGET_WORDS, Mode
+from baymaxz.reply_check import SAFE_FALLBACK_REPLY, AllowedSources, find_reply_problems, remove_problem_sentences, tidy_reply
+from baymaxz.settings import PROJECT_FOLDER, Settings
 
 SETTINGS = Settings(emergency_number="TEST-EMERGENCY", crisis_line="TEST-CRISIS-LINE")
 

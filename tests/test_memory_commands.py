@@ -4,10 +4,10 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from baymax.conversation import Conversation
-from baymax.memory import MemoryStore
-from baymax.memory_commands import MemoryCommands
-from baymax.settings import PROJECT_FOLDER
+from baymaxz.conversation import Conversation
+from baymaxz.memory import MemoryStore
+from baymaxz.memory_commands import MemoryCommands
+from baymaxz.settings import PROJECT_FOLDER
 from tests.test_conversation import SETTINGS, StandInBrain
 
 
@@ -42,7 +42,7 @@ class CommandTests(unittest.TestCase):
 
     def test_the_list_shows_number_topic_and_rule(self):
         self.save("My sister Asha paints", "I have a knee injury")
-        for message in ("/memory", "What do you remember about me?", "Baymax, what do you know about me?"):
+        for message in ("/memory", "What do you remember about me?", "Baymaxz, what do you know about me?"):
             shown = self.commands.answer(message)
             self.assertIn("1  My sister Asha paints\n      [people, saved", shown)
             self.assertIn("2  I have a knee injury", shown)
@@ -117,11 +117,11 @@ class CommandTests(unittest.TestCase):
         self.assertIn("outside", self.commands.answer(f"/memory export {PROJECT_FOLDER}"))
         self.assertIn("full path", self.commands.answer("/memory export nowhere"))
         self.assertIn("readable copy", self.commands.answer(f'/memory export "{self.folder}"'))
-        copy = next(self.folder.glob("baymax_memory_*.txt"))
+        copy = next(self.folder.glob("baymaxz_memory_*.txt"))
         self.assertIn("My sister Asha paints", copy.read_text(encoding="utf-8"))
         self.assertIn("left it alone", self.commands.answer(f"/memory export {self.folder}"))
 
-    def test_a_damaged_file_does_not_stop_baymax(self):
+    def test_a_damaged_file_does_not_stop_baymaxz(self):
         self.path.write_bytes(b"this is not a database" * 100)
         self.assertIn("can't open", self.commands.answer("/memory"))
         self.assertIn("can't open", self.commands.status())
