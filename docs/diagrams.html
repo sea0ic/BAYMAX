@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Baymaxz — Diagrams: Roadmap, Architecture &amp; Memory</title>
+<style>
+  :root{
+    --bg:#f2f8f8; --card:#ffffff; --ink:#1e3336; --muted:#5e7579;
+    --accent:#0e9aa7; --accent-soft:#d9f3f5; --accent-deep:#0a6f7a;
+    --warm:#ff9f43; --warm-soft:#fff2e3; --warm-ink:#b96a10; --warm-line:#f6dfc4;
+    --line:#dcebec; --done:#12b886; --done-soft:#e3f9f1; --done-deep:#0b7a56;
+    --todo:#9aa9ab; --todo-soft:#eef2f2;
+    --danger:#e8590c; --danger-soft:#fff0e6;
+    --shadow:0 6px 22px rgba(14,120,130,.08); --radius:16px;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:"Segoe UI",system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--ink);line-height:1.55}
+  .top{position:sticky;top:0;z-index:20;background:rgba(255,255,255,.93);backdrop-filter:blur(10px);border-bottom:1px solid var(--line);padding:14px 24px;display:flex;align-items:center;gap:20px;flex-wrap:wrap}
+  .brand{display:flex;align-items:center;gap:12px}
+  .orb{width:38px;height:38px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,#bfeef2 55%,#0e9aa7);box-shadow:0 0 0 4px var(--accent-soft);flex:none}
+  .brand h1{margin:0;font-size:18px;letter-spacing:.3px}
+  .brand p{margin:0;font-size:12px;color:var(--muted)}
+  .asof{margin-left:auto;font-size:12px;color:var(--muted)}
+  main{max-width:1120px;margin:0 auto;padding:24px 22px 90px}
+  .tabs{display:flex;gap:8px;margin-bottom:22px;flex-wrap:wrap}
+  .tab{border:1px solid var(--line);background:#fff;color:var(--muted);padding:9px 16px;border-radius:99px;cursor:pointer;font-size:13px;font-weight:600;transition:.15s}
+  .tab.active{background:var(--accent);color:#fff;border-color:var(--accent);box-shadow:var(--shadow)}
+  .panel{display:none;animation:fade .2s ease}
+  .panel.active{display:block}
+  @keyframes fade{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+  .hero{background:linear-gradient(135deg,#ffffff,#e8f8f9);border:1px solid var(--line);border-radius:var(--radius);padding:22px 24px;box-shadow:var(--shadow);margin-bottom:24px}
+  .hero h2{margin:0 0 8px;font-size:22px}
+  .hero p{margin:0;color:var(--muted);max-width:820px}
+  h3.sec{font-size:13px;text-transform:uppercase;letter-spacing:1px;color:var(--muted);margin:30px 0 14px;display:flex;align-items:center;gap:10px}
+  h3.sec::after{content:"";flex:1;height:1px;background:var(--line)}
+  .legend{display:flex;gap:14px;flex-wrap:wrap;margin:-6px 0 18px;font-size:12px;color:var(--muted)}
+  .legend span{display:inline-flex;align-items:center;gap:6px}
+  .dot{width:11px;height:11px;border-radius:3px;flex:none}
+  .dot.done{background:var(--done)} .dot.cur{background:var(--warm)} .dot.todo{background:var(--todo)}
+
+  /* timeline */
+  .timeline{display:flex;gap:0;overflow-x:auto;padding:6px 2px 18px}
+  .ph{flex:none;width:120px;text-align:center;position:relative}
+  .ph .bubble{width:52px;height:52px;margin:0 auto;border-radius:14px;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:18px;border:2px solid}
+  .ph.done .bubble{background:var(--done-soft);border-color:var(--done);color:var(--done-deep)}
+  .ph.cur .bubble{background:var(--warm-soft);border-color:var(--warm);color:var(--warm-ink)}
+  .ph.todo .bubble{background:var(--todo-soft);border-color:var(--todo);color:var(--muted)}
+  .ph .nm{font-size:11.5px;margin-top:8px;font-weight:600;line-height:1.3}
+  .ph .st{font-size:10px;margin-top:3px;font-weight:700;text-transform:uppercase;letter-spacing:.4px}
+  .ph.done .st{color:var(--done-deep)} .ph.cur .st{color:var(--warm-ink)} .ph.todo .st{color:var(--todo)}
+  .ph::before{content:"";position:absolute;top:26px;left:-60px;width:60px;height:2px;background:var(--line)}
+  .ph:first-child::before{display:none}
+  .ph.done::before{background:var(--done)}
+
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  .grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px}
+  @media(max-width:820px){.grid2,.grid3{grid-template-columns:1fr}}
+  .card{background:#fff;border:1px solid var(--line);border-radius:var(--radius);padding:16px 18px;box-shadow:var(--shadow)}
+  .card h4{margin:0 0 4px;font-size:15px;color:var(--accent-deep);display:flex;align-items:center;gap:8px}
+  .card .sub{margin:0 0 10px;font-size:12px;color:var(--muted)}
+  .card ul{margin:0;padding-left:18px;font-size:13px}
+  .card li{margin-bottom:5px}
+  .tag{font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.5px;padding:2px 8px;border-radius:99px}
+  .tag.next{background:var(--warm-soft);color:var(--warm-ink)}
+  .tag.p8{background:var(--accent-soft);color:var(--accent-deep)}
+  .tag.p9{background:#eae7fb;color:#5a45c7}
+  .tag.last{background:var(--done-soft);color:var(--done-deep)}
+  .tag.opt{background:var(--todo-soft);color:var(--muted)}
+  .step{display:flex;gap:12px;align-items:flex-start;background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:10px;box-shadow:var(--shadow)}
+  .step .num{width:26px;height:26px;border-radius:8px;background:var(--accent);color:#fff;font-weight:800;font-size:13px;display:flex;align-items:center;justify-content:center;flex:none}
+  .step .body{flex:1}
+  .step .body h4{margin:0 0 3px;font-size:14px}
+  .step .body p{margin:0;font-size:12.5px;color:var(--muted)}
+  .note{background:var(--warm-soft);border:1px solid var(--warm-line);border-radius:12px;padding:13px 16px;font-size:12.5px;margin-top:16px;color:var(--warm-ink)}
+  .note b{color:#8a4f0a}
+
+  /* architecture + flow boxes */
+  .bank{display:flex;flex-direction:column;gap:14px}
+  .band{border:1px solid var(--line);border-radius:14px;padding:12px 14px;background:#fff;box-shadow:var(--shadow)}
+  .band .bl{font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.6px;color:var(--accent-deep);margin-bottom:10px}
+  .band.safety{background:#fffaf6;border-color:var(--warm-line)} .band.safety .bl{color:var(--danger)}
+  .band.brain{background:#f7fbff;border-color:#d8e8f5} .band.brain .bl{color:#2b6cb0}
+  .band.mem{background:#f7fffa;border-color:#cdeedd} .band.mem .bl{color:var(--done-deep)}
+  .mods{display:flex;gap:10px;flex-wrap:wrap}
+  .mod{flex:1 1 150px;min-width:150px;background:#fff;border:1px solid var(--line);border-radius:10px;padding:9px 11px}
+  .mod .f{font-family:"Consolas",monospace;font-size:12px;font-weight:700;color:var(--ink)}
+  .mod .d{font-size:11.5px;color:var(--muted);margin-top:2px}
+  .mod.local::after{content:"on this PC";float:right;font-size:9px;font-weight:800;color:var(--done-deep);background:var(--done-soft);padding:1px 6px;border-radius:99px;margin-top:-16px}
+  .mod.cloud{border-color:var(--warm-line);background:#fffaf6}
+  .mod.cloud::after{content:"leaves PC";float:right;font-size:9px;font-weight:800;color:var(--danger);background:var(--danger-soft);padding:1px 6px;border-radius:99px;margin-top:-16px}
+
+  .pipe{max-width:720px;margin:0 auto}
+  .pn{position:relative;border:1px solid var(--line);border-radius:12px;padding:12px 16px;background:#fff;box-shadow:var(--shadow);margin:0 auto}
+  .pn .pt{font-weight:700;font-size:14px;display:flex;align-items:center;gap:8px}
+  .pn .pd{font-size:12px;color:var(--muted);margin-top:3px}
+  .pn.safe{background:#fffaf6;border-color:var(--warm-line)}
+  .pn.brain{background:#f7fbff;border-color:#d8e8f5}
+  .pn.out{background:var(--done-soft);border-color:var(--done)}
+  .conn{width:2px;height:20px;background:var(--accent);margin:0 auto;opacity:.5}
+  .branch{display:flex;align-items:flex-start;gap:14px;margin:0 auto;max-width:760px}
+  .branch .main{flex:1}
+  .exit{flex:none;width:210px;background:var(--danger-soft);border:1px dashed var(--danger);border-radius:12px;padding:10px 12px;font-size:12px;color:#9a3a08}
+  .exit b{color:var(--danger)}
+  .retry{border:1px dashed #2b6cb0;border-radius:12px;padding:8px 12px;font-size:12px;color:#2b6cb0;background:#f3f9ff;text-align:center;max-width:520px;margin:10px auto 0}
+
+  /* memory tree */
+  .tree{display:flex;flex-direction:column;align-items:center;gap:0}
+  .tnode{border:1px solid var(--line);border-radius:10px;padding:8px 14px;background:#fff;box-shadow:var(--shadow);text-align:center;font-size:12.5px}
+  .tnode b{display:block;font-size:13px}
+  .tnode .s{color:var(--muted);font-size:11.5px}
+  .tnode.root{background:var(--accent);color:#fff;border-color:var(--accent)}
+  .tnode.root .s{color:#d9f3f5}
+  .tnode.prot{background:var(--warm-soft);border-color:var(--warm-line)}
+  .tnode.ord{background:var(--done-soft);border-color:var(--done)}
+  .trow{display:flex;gap:14px;justify-content:center;flex-wrap:wrap;margin-top:0}
+  .tcol{display:flex;flex-direction:column;align-items:center}
+  .vbar{width:2px;height:16px;background:var(--line)}
+  .hbar{height:2px;background:var(--line);width:60%}
+  .col-wrap{display:flex;flex-direction:column;align-items:center;flex:1;min-width:200px}
+  table{width:100%;border-collapse:collapse;background:#fff;border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;box-shadow:var(--shadow);font-size:13px;margin-top:4px}
+  th,td{text-align:left;padding:11px 14px;border-bottom:1px solid var(--line)}
+  th{background:#f0f9fa;color:var(--accent-deep);font-size:11px;text-transform:uppercase;letter-spacing:.5px}
+  tr:last-child td{border-bottom:none}
+  td .here{color:var(--done-deep);font-weight:700} td .goes{color:var(--danger);font-weight:700}
+  code{background:var(--accent-soft);color:var(--accent-deep);padding:1.5px 6px;border-radius:6px;font-size:12px;font-family:"Consolas",monospace}
+  .foot{text-align:center;color:var(--muted);font-size:12px;margin-top:38px}
+  @media print{.top,.tabs{display:none}.panel{display:block!important}}
+</style>
+</head>
+<body>
+<div class="top">
+  <div class="brand">
+    <div class="orb"></div>
+    <div><h1>BAYMAXZ</h1><p>Diagrams · how it is built and what is left</p></div>
+  </div>
+  <div class="asof">As of 1 January 2027 · Phase 7 just shipped</div>
+</div>
+
+<main>
+  <div class="tabs">
+    <button class="tab active" data-panel="roadmap">Roadmap &amp; what's left</button>
+    <button class="tab" data-panel="arch">Architecture</button>
+    <button class="tab" data-panel="memory">Memory approach</button>
+  </div>
+
+  <!-- ============ ROADMAP ============ -->
+  <div class="panel active" id="roadmap">
+    <div class="hero">
+      <h2>Where we are, and the plan for what's left</h2>
+      <p>Phases 0–7 are built, tested and committed (420 offline tests pass). What remains is the desktop presence (Phase 8), the always-on service and daily-use hardening (Phase 9), plus a few Phase 7 tidy-ups. By your own rule, the <b>proactive check-in scheduler is finished last</b>, and only then do we train and test Baymaxz on your real long-term data.</p>
+    </div>
+
+    <h3 class="sec">The ten phases</h3>
+    <div class="legend">
+      <span><i class="dot done"></i> done &amp; committed</span>
+      <span><i class="dot cur"></i> next up</span>
+      <span><i class="dot todo"></i> still to build</span>
+    </div>
+    <div class="timeline">
+      <div class="ph done"><div class="bubble">0</div><div class="nm">Design &amp; Setup</div><div class="st">done</div></div>
+      <div class="ph done"><div class="bubble">1</div><div class="nm">Chat core</div><div class="st">done</div></div>
+      <div class="ph done"><div class="bubble">2</div><div class="nm">Memory</div><div class="st">done</div></div>
+      <div class="ph done"><div class="bubble">3</div><div class="nm">Voice in</div><div class="st">done</div></div>
+      <div class="ph done"><div class="bubble">4</div><div class="nm">Voice out</div><div class="st">done</div></div>
+      <div class="ph done"><div class="bubble">5</div><div class="nm">Talking loop</div><div class="st">done</div></div>
+      <div class="ph done"><div class="bubble">6</div><div class="nm">Check-ins</div><div class="st">done</div></div>
+      <div class="ph done"><div class="bubble">7</div><div class="nm">Health &amp; safety</div><div class="st">done</div></div>
+      <div class="ph cur"><div class="bubble">8</div><div class="nm">Desktop app</div><div class="st">next</div></div>
+      <div class="ph todo"><div class="bubble">9</div><div class="nm">Live launch</div><div class="st">to do</div></div>
+    </div>
+    <div class="note">Phase 7 landed with a twist: health logging was first put on hold (28 Dec), then you reversed that and chose <b>full logging + trend view</b>. It stores mood, water, sleep and pain in a <b>separate</b> local file, off until <code>/health on</code>, and a cross-day pain trend now nudges toward a doctor — the only trend Baymaxz ever speaks.</div>
+
+    <h3 class="sec">Proposed order for what's left</h3>
+    <div class="step">
+      <div class="num">1</div>
+      <div class="body"><h4><span class="tag next">Phase 7 tidy-ups</span> &nbsp;Small, safe finishes on what we just shipped</h4>
+      <p><b>De-nagging:</b> when a doctor nudge is declined across days, stop repeating it. &nbsp;<b>habits / free_text_notes tables:</b> the two remaining schema tables, same opt-in + never-to-Gemini guarantees. &nbsp;<span class="tag opt">by design</span> free-text water/sleep capture stays unbuilt — a guessed amount is fabricated health data.</p></div>
+    </div>
+    <div class="step">
+      <div class="num">2</div>
+      <div class="body"><h4><span class="tag p8">Phase 8</span> &nbsp;Desktop app &amp; on-screen presence (PyQt6)</h4>
+      <p>A calm window with a greeting, quick actions (Talk now · Check-in now · History · Settings), and the <b>health trend view</b> the Phase 7 log was built to feed. Layered on a brain and voice that already work.</p></div>
+    </div>
+    <div class="step">
+      <div class="num">3</div>
+      <div class="body"><h4><span class="tag p9">Phase 9</span> &nbsp;Hardening, offline fallback, daily-use trial</h4>
+      <p>Graceful behaviour when Gemini or the voice service is down, a one-click launcher, and a real daily-use trial to tune persona, schedule and voice.</p></div>
+    </div>
+    <div class="step">
+      <div class="num">4</div>
+      <div class="body"><h4><span class="tag last">Final stage</span> &nbsp;Finish the check-in scheduler, then test as a real person</h4>
+      <p>Per your standing rule, the proactive scheduler is completed <b>last</b> (the background service so check-ins reach you even when the app is closed). Then we train and test Baymaxz on your own real long-term data before calling it live.</p></div>
+    </div>
+  </div>
+
+  <!-- ============ ARCHITECTURE ============ -->
+  <div class="panel" id="arch">
+    <div class="hero">
+      <h2>How the pieces fit</h2>
+      <p>Everything runs on your machine except two clearly-marked hops: Google Gemini writes the replies, and Microsoft <code>edge-tts</code> speaks them. Safety is decided locally <b>before</b> any reply, and every reply is checked locally <b>after</b>. Gemini sits in the middle, wrapped on both sides by code that cannot be overruled.</p>
+    </div>
+
+    <h3 class="sec">The modules, by job</h3>
+    <div class="bank">
+      <div class="band">
+        <div class="bl">Surfaces &amp; spine</div>
+        <div class="mods">
+          <div class="mod local"><div class="f">__main__.py</div><div class="d">Terminal loop &amp; <code>Session.handle</code>: typed and spoken messages go through one handler</div></div>
+          <div class="mod local"><div class="f">conversation.py</div><div class="d">The spine: orders safety → Gemini → reply check for every message</div></div>
+          <div class="mod local"><div class="f">settings.py</div><div class="d">Loads <code>.env</code>; values are never printed or logged</div></div>
+        </div>
+      </div>
+      <div class="band safety">
+        <div class="bl">Safety — runs first, always wins</div>
+        <div class="mods">
+          <div class="mod local"><div class="f">local_safety_check.py</div><div class="d">Offline danger scan before any model sees the text</div></div>
+          <div class="mod local"><div class="f">safety_replies.py</div><div class="d">Fixed replies; work offline, never use a model</div></div>
+          <div class="mod local"><div class="f">reply_check.py</div><div class="d">Checks Gemini's draft before you see it; can force a retry or a safe fallback</div></div>
+        </div>
+      </div>
+      <div class="band brain">
+        <div class="bl">The brain &amp; what shapes it</div>
+        <div class="mods">
+          <div class="mod cloud"><div class="f">gemini_brain.py</div><div class="d">The only file that talks to Google Gemini, so the provider can change later</div></div>
+          <div class="mod local"><div class="f">modes.py</div><div class="d">Decides what kind of moment a message is (venting, perspective, factual…)</div></div>
+          <div class="mod local"><div class="f">character.py</div><div class="d">Loads <code>SOUL.md</code> + <code>VOICE.md</code> — who he is and how he speaks</div></div>
+          <div class="mod local"><div class="f">knowledge/</div><div class="d">Small library of reviewed notes, matched on this PC (a small RAG step)</div></div>
+          <div class="mod local"><div class="f">situations/loneliness</div><div class="d">Loneliness has its own rules: ask why once, never a crisis</div></div>
+        </div>
+      </div>
+      <div class="band mem">
+        <div class="bl">Memory, health &amp; proactive</div>
+        <div class="mods">
+          <div class="mod local"><div class="f">memory.py</div><div class="d">Facts kept between conversations — <code>baymaxz.sqlite3</code></div></div>
+          <div class="mod local"><div class="f">memory_commands.py</div><div class="d">See, correct, delete — never sent to Gemini</div></div>
+          <div class="mod local"><div class="f">remember_intent.py</div><div class="d">Gemini may spot a request to remember; only this PC saves it</div></div>
+          <div class="mod local"><div class="f">check_ins.py</div><div class="d">Understands "ask me about my knee on Friday"</div></div>
+          <div class="mod local"><div class="f">health_log.py</div><div class="d">Phase 7 — separate <code>baymaxz_health.sqlite3</code>, never sent to Gemini</div></div>
+          <div class="mod local"><div class="f">routines.py</div><div class="d">Phase 6 — morning/evening check-ins (APScheduler)</div></div>
+          <div class="mod local"><div class="f">voice_input / voice_output</div><div class="d">Whisper listens locally; edge-tts speaks (text leaves the PC)</div></div>
+        </div>
+      </div>
+    </div>
+
+    <h3 class="sec">The path of one message</h3>
+    <div class="pipe">
+      <div class="pn"><div class="pt">📨 Your message</div><div class="pd">Typed, or spoken and transcribed locally by Whisper</div></div>
+      <div class="conn"></div>
+      <div class="branch">
+        <div class="main">
+          <div class="pn safe"><div class="pt">🛡️ 1 · Local safety check</div><div class="pd">Offline scan for crisis, red-flag, overdose, pain score. Runs before anything else.</div></div>
+        </div>
+        <div class="exit"><b>Danger → stop here.</b> A fixed safety reply is shown and Gemini is never called. Memory is not touched.</div>
+      </div>
+      <div class="conn"></div>
+      <div class="pn"><div class="pt">🩺 1b · Cross-day pain trend <span class="tag p8" style="margin-left:6px">Phase 7</span></div><div class="pd">If today looked fine but pain has been building across days, raise it to a doctor nudge — after the urgent checks, so it can never override them.</div></div>
+      <div class="conn"></div>
+      <div class="pn mem"><div class="pt">🧠 2 · Recall &amp; topic rule</div><div class="pd">Find matching saved facts on this PC. Hold back protected ones (health, breakup, bereavement) the person hasn't raised.</div></div>
+      <div class="conn"></div>
+      <div class="pn brain"><div class="pt">🤖 3 · Gemini writes the reply</div><div class="pd">Gets the conversation + SOUL/VOICE + chosen mode + up to two ordinary facts + any fitting reviewed notes. Protected facts are never in the prompt.</div></div>
+      <div class="conn"></div>
+      <div class="branch">
+        <div class="main">
+          <div class="pn safe"><div class="pt">🔍 4 · Reply check</div><div class="pd">Nothing invented, nothing held back leaked, length &amp; style right. One retry if it fails.</div></div>
+        </div>
+        <div class="exit"><b>Still unsafe → safe fallback.</b> A fixed local reply replaces the draft.</div>
+      </div>
+      <div class="retry">↻ On failure, the draft goes back to Gemini once with the exact faults; the better of the two is kept.</div>
+      <div class="conn"></div>
+      <div class="pn out"><div class="pt">💬 Baymaxz answers</div><div class="pd">Shown on screen, and spoken aloud by edge-tts when voice is on. Saved-but-protected notes are shown here, never spoken.</div></div>
+    </div>
+  </div>
+
+  <!-- ============ MEMORY ============ -->
+  <div class="panel" id="memory">
+    <div class="hero">
+      <h2>The memory approach</h2>
+      <p>Long-term conversational memory with a small RAG step. Memory is split twice — by <b>how long it lasts</b>, then by <b>how sensitive it is</b> — and the core rule is structural: a protected fact is <b>never sent to Gemini</b>, rather than sent with a polite request not to mention it. What the model never receives, it cannot repeat.</p>
+    </div>
+
+    <h3 class="sec">What is remembered</h3>
+    <div class="tree">
+      <div class="tnode root"><b>Baymaxz's memory</b><span class="s">split by duration, then by sensitivity</span></div>
+      <div class="vbar"></div>
+      <div class="trow" style="width:100%">
+        <div class="col-wrap">
+          <div class="tnode"><b>1 · This conversation</b><span class="s">last 60 messages · gone on close</span></div>
+        </div>
+        <div class="col-wrap">
+          <div class="tnode"><b>2 · Saved memory</b><span class="s">short facts, only when you ask · a file on this PC</span></div>
+          <div class="vbar"></div>
+          <div class="trow" style="width:100%">
+            <div class="col-wrap">
+              <div class="tnode ord"><b>Ordinary</b><span class="s">people, work, plans, preferences</span></div>
+              <div class="vbar"></div>
+              <div class="tnode"><span class="s">used when your message matches · up to 2 may go to Gemini</span></div>
+            </div>
+            <div class="col-wrap">
+              <div class="tnode prot"><b>Protected</b><span class="s">health, breakup, bereavement, unsure</span></div>
+              <div class="vbar"></div>
+              <div class="trow" style="width:100%">
+                <div class="col-wrap"><div class="tnode"><b>Health</b><span class="s">may go to Gemini<br>only after you raise it again</span></div></div>
+                <div class="col-wrap"><div class="tnode prot"><b>Breakup / bereavement</b><span class="s">shown on this PC only<br>never sent</span></div></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="note">A crisis is never saved. "Unsure" facts are never used in a reply — you can see them with <code>/memory</code>. Health logging (Phase 7) is a <b>separate</b> file again, and is never sent to Gemini at all.</div>
+
+    <div class="grid2" style="margin-top:8px">
+      <div>
+        <h3 class="sec">The path of a message</h3>
+        <div class="pipe" style="max-width:none">
+          <div class="pn"><div class="pt">Your message</div></div>
+          <div class="conn"></div>
+          <div class="pn mem"><div class="pt">"Remember this" / <code>/memory</code>?</div><div class="pd">Handled here, never sent to Gemini.</div></div>
+          <div class="conn"></div>
+          <div class="pn safe"><div class="pt">Safety check</div><div class="pd">Danger → fixed reply, memory untouched.</div></div>
+          <div class="conn"></div>
+          <div class="pn mem"><div class="pt">Find matching facts · topic rule</div><div class="pd">Hold back protected facts not yet raised.</div></div>
+          <div class="conn"></div>
+          <div class="pn brain"><div class="pt">Gemini writes, with ≤ 2 ordinary facts</div></div>
+          <div class="conn"></div>
+          <div class="pn safe"><div class="pt">Reply check</div><div class="pd">Nothing invented, nothing held back.</div></div>
+          <div class="conn"></div>
+          <div class="pn out"><div class="pt">Baymaxz's answer</div></div>
+        </div>
+      </div>
+      <div>
+        <h3 class="sec">What leaves the computer</h3>
+        <table>
+          <thead><tr><th>What</th><th>Where it goes</th></tr></thead>
+          <tbody>
+            <tr><td>The memory &amp; health files</td><td class="here">Stay here</td></tr>
+            <tr><td>Breakup &amp; bereavement facts</td><td class="here">Stay here</td></tr>
+            <tr><td>Health log (Phase 7)</td><td class="here">Stays here, always</td></tr>
+            <tr><td>A saved health <i>note</i>, once you raise it again</td><td class="goes">To Gemini, with the message</td></tr>
+            <tr><td>Up to two matching ordinary facts</td><td class="goes">To Gemini, with the message</td></tr>
+            <tr><td>What you type in chat</td><td class="goes">To Gemini, unless safety or a command handles it</td></tr>
+          </tbody>
+        </table>
+        <div class="card" style="margin-top:16px">
+          <h4>Why this shape</h4>
+          <ul>
+            <li><b>Safety first</b>, and it always wins.</li>
+            <li><b>You decide</b> what is saved; memory starts off.</li>
+            <li><b>Painful subjects are yours to raise.</b></li>
+            <li><b>Rules live in code:</b> Gemini cannot mention a fact it was never given.</li>
+            <li><b>When in doubt, protect.</b></li>
+            <li><b>Deleted means gone</b> — from the file and from later replies.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <h3 class="sec">Which method this is</h3>
+    <div class="grid2">
+      <div class="card"><h4>Conversational memory</h4><p class="sub">What is remembered</p><ul><li>Short facts about you, kept between conversations, in the saved-memory file.</li><li>Found by <b>matching words, not meaning</b> — enough for a few dozen facts, private, easy to check.</li><li>Weakness: unusual wording ("my sibling" won't find "my sister"). A local meaning-search model could be added later.</li></ul></div>
+      <div class="card"><h4>RAG (retrieval-augmented)</h4><p class="sub">How it reaches the reply</p><ul><li>Relevant text is found first, then handed to Gemini to write with.</li><li>Matching facts and reviewed knowledge notes ride along with your message.</li><li>They are not alternatives: one is <i>what</i> is remembered, the other is <i>how</i> it reaches the reply.</li></ul></div>
+    </div>
+  </div>
+
+  <div class="foot">Baymaxz · diagrams saved in the repo at <code>docs/diagrams.html</code> · open in any browser</div>
+</main>
+
+<script>
+  document.querySelectorAll(".tab").forEach(t=>{
+    t.onclick=()=>{
+      document.querySelectorAll(".tab").forEach(x=>x.classList.remove("active"));
+      document.querySelectorAll(".panel").forEach(x=>x.classList.remove("active"));
+      t.classList.add("active");
+      document.getElementById(t.dataset.panel).classList.add("active");
+      window.scrollTo({top:0,behavior:"smooth"});
+    };
+  });
+</script>
+</body>
+</html>
