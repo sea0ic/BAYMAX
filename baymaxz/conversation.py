@@ -78,8 +78,9 @@ SAFETY_SOURCES = ("local safety", "Gemini safety label, fixed reply")  # replies
 class Conversation:
     """One conversation. Nothing it holds is written to the memory file."""
 
-    def __init__(self, settings: Settings, brain, saved_memory=None):
+    def __init__(self, settings: Settings, brain, saved_memory=None, saved_health=None):
         self._saved_memory = saved_memory
+        self._saved_health = saved_health  # a SavedHealth, or None when health logging is not wired in
         self._had_crisis = False
         self._opened_with = ""  # the past plan or check-in Baymaxz asked about when he said hello
         self._private_opening = ""  # a check-in on a protected subject. Never sent to Gemini
@@ -212,6 +213,7 @@ class Conversation:
         self._user_just_mentioned_pain = result.pain_score is not None or bool(PAIN_WORD.search(normalise(message)))
         if result.pain_score is not None:
             self._latest_pain_score = result.pain_score
+            self._log_pain_entry(result)
 
         if result.level in URGENT_LEVELS:
             return self._start_urgent_help(result.level)
@@ -226,6 +228,9 @@ class Conversation:
         if result.level is SafetyLevel.UNCLEAR_CRISIS:
             self._waiting_for_crisis_answer = self._had_crisis = True
             return self._local(self._fixed(result.level), show_help=True)
+        if result.level is SafetyLevel.NORMAL and result.pain_score is not None and self._pain_trend_suggests_a_doctor():
+            # A single day looked fine, but pain has been building across days (SAFETY section 6). Nudge toward a doctor.
+            result = replace(result, level=SafetyLevel.WORSENING)
         if result.level is not SafetyLevel.NORMAL:
             text = safety_replies.safety_reply(result.level, self._settings, result.pain_score, previous_pain_score)
             self._remember(message, text)
@@ -234,6 +239,18 @@ class Conversation:
         if day:
             return self._save_for_the_day_they_named(waiting, day)
         return self._with_memory_line(message, self._ask_brain(message, result.pain_score))
+
+    def _log_pain_entry(self, result) -> None:
+        """Record a pain score locally, when health logging is on. Never sent anywhere."""
+        if self._saved_health is None or not self._saved_health.is_on:
+            return
+        help_suggested = result.level in (SafetyLevel.HIGH_PAIN, SafetyLevel.SEVERE_PAIN, SafetyLevel.WORSENING)
+        self._saved_health.log_pain(result.pain_score, help_suggested=help_suggested)
+
+    def _pain_trend_suggests_a_doctor(self) -> bool:
+        if self._saved_health is None or not self._saved_health.is_on:
+            return False
+        return self._saved_health.pain_trend().suggests_a_doctor
 
     def _start_urgent_help(self, level: SafetyLevel) -> Reply:
         self._urgent_help_needed = self._had_crisis = True

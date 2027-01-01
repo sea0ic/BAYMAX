@@ -1,6 +1,8 @@
 # Proposed memory schema
 
-**On hold (28 December 2026).** These tables are not built: tracking is left out of Phase 2. What is built is described in [PHASE2_MEMORY_PLAN.md](PHASE2_MEMORY_PLAN.md).
+**Built in Phase 7 (30 December 2026).** The hold was lifted at the owner's request. The `mood_entries`, `water_entries`, `sleep_entries` and `pain_entries` tables are now built, in a **separate file** from the facts memory (`baymaxz_health.sqlite3`), implemented in [baymaxz/health_log.py](../baymaxz/health_log.py). Health logging is opt-in (off until `/health on`). `habits`, `habit_entries` and `free_text_notes` below are still design-only. The facts memory from Phase 2 stays as described in [PHASE2_MEMORY_PLAN.md](PHASE2_MEMORY_PLAN.md).
+
+The topic rule still holds: stored mood is shown to the person in their own log and used for nothing else. The only trend Baymaxz speaks of is a **pain** trend, and only to suggest a doctor (a safety action under [SAFETY_AND_ESCALATION.md](SAFETY_AND_ESCALATION.md) section 6). Mood is never used for a spoken remark such as "you've felt low three days this week".
 
 Design only. The database is at `%LOCALAPPDATA%\BAYMAXZ\baymaxz_memory.sqlite3`.
 

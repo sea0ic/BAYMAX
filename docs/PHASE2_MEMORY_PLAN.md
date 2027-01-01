@@ -226,7 +226,7 @@ A check-in in Phase 2 appears the next time Baymaxz is opened. He cannot start a
 
 Each has a recommendation, so "yes to all" is a complete answer.
 
-1. **Should mood, sleep, water and pain tracking wait?** The roadmap puts it in Phase 2, but it stores health details and leads to remarks such as "you've felt low three days this week", which your topic rule forbids. *Recommended: leave it out of Phase 2.* The cost: section 6 of the safety document, on pain rising over several days, would keep working only within one conversation.
+1. **Should mood, sleep, water and pain tracking wait?** The roadmap puts it in Phase 2, but it stores health details and leads to remarks such as "you've felt low three days this week", which your topic rule forbids. *Recommended: leave it out of Phase 2.* The cost: section 6 of the safety document, on pain rising over several days, would keep working only within one conversation. **Update (30 December 2026): built in Phase 7 instead** ([health_log.py](../baymaxz/health_log.py)), opt-in and in a separate file. The topic rule is kept in code: mood is stored and shown to the person but never spoken as a trend; only pain trends are spoken, and only to suggest a doctor.
 2. **Should Baymaxz save ordinary facts by himself?** *Recommended: yes, showing `[Saved: ...]` each time.* The alternative is saving only when you say "remember this", which is more private but easy to forget.
 3. **How should breakups be saved?** *Recommended: ask first, once: "Would you like me to remember this?"* Not while you are venting.
 4. **May Baymaxz raise ordinary topics first?** For example, "How did the interview go?" *Recommended: yes, once, after the date has passed, for plans only.*

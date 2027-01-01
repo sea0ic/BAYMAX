@@ -53,16 +53,22 @@ class StubMemoryCommands:
         return None
 
 
+class StubHealth:
+    is_on = False
+
+
 def make_session():
     session = object.__new__(entry.Session)
     session.help_details = "[Help]"
     session.show_source = False
     session.at_typing_prompt = False
+    session.awaiting_morning_mood = False
     session.conversation = StubConversation()
     session.memory_commands = StubMemoryCommands()
     session.voice = object()
     session.voice_out = StubVoiceOut()
     session.routines = StubRoutines()
+    session.health = StubHealth()
     return session
 
 

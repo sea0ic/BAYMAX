@@ -38,6 +38,14 @@ How sure we are:
 | 23 | **Count time in whole blocks, not in seconds added up.** Adding 0.1 ten times gives 0.9999..., so a one-second pause was detected one block late, and the test caught it | Hands-free tests, 30 December 2026 | Measured, fixed |
 | 21 | **A key press is not speech.** Very short or silent recordings are not sent to the model at all, because it invents words such as "thank you" from silence | Stand-in tests, `tests/test_voice_input.py` | Judgement, tested offline |
 
+## Health data
+
+| # | Finding | Evidence | Sure? |
+|---|---|---|---|
+| 24 | **A privacy rule is kept best by splitting storage, not by discipline.** Health data is its own file, so "delete it all" is one action and it can never be swept into a Gemini prompt with the facts | `baymaxz/health_log.py`, separate `baymaxz_health.sqlite3`, 30 December 2026 | Judgement |
+| 25 | **The topic rule is kept by what Baymaxz may say, not by what he may store.** Mood is stored and shown to the person, but only a pain trend is spoken, and only as a doctor nudge. So logging and the "no mood-trend remarks" rule can both hold | Phase 7 design; enforced in `conversation.py` after the safety checks | Judgement, tested offline |
+| 26 | **Don't store a number you had to guess.** Water and sleep amounts are not captured from vague answers, because a guessed amount is fabricated health data; a missing entry means "unknown" | `MEMORY_SCHEMA.md` principle; capture is mood (a given 1-10) and pain only | Judgement |
+
 ## Testing
 
 | # | Finding | Evidence | Sure? |

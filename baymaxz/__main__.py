@@ -10,6 +10,8 @@ from baymaxz.gemini_brain import GeminiBrain
 from baymaxz.memory import SavedMemory
 from baymaxz.memory_commands import MemoryCommands
 from baymaxz.routines import DEFAULT_EVENING, DEFAULT_MORNING, DEFAULT_SNOOZE_MINUTES, Routines, parse_clock, parse_quiet_hours
+from baymaxz.health_log import SavedHealth, read_scale
+from baymaxz.local_safety_check import PAIN_WORD, normalise
 from baymaxz.settings import load_settings
 from baymaxz.voice_input import BackToTyping, VoiceInput, drain_keys, listen, listen_hands_free, space_pressed
 from baymaxz.voice_output import PRIVACY_NOTE, SPEAK_OFF_NOTE, SPEAK_ON_NOTE, VoiceOutput
@@ -24,6 +26,10 @@ DAILY_ON_NOTE = "Daily check-ins are on."
 DAILY_OFF_NOTE = "Daily check-ins are off. Type /daily on to start them again."
 SNOOZE_NOTE = "Not now. I'll ask again in {minutes} minutes, if it is still within the time for that check-in."
 SNOOZE_NONE_NOTE = "Nothing to snooze. Check-ins come at the times you set."
+HEALTH_ON_NOTE = ("Health logging is on. Mood and pain you mention are kept on this computer only, never sent to Gemini. "
+                  "If pain builds over several days, I'll suggest a doctor. Type /health to see the log, /health off to stop.")
+HEALTH_OFF_NOTE = "Health logging is off. Anything already saved stays until you delete it with /health delete."
+HEALTH_HELP_NOTE = "Health commands: /health (see the log), /health on, /health off, /health export <folder>, /health delete."
 
 
 def say(text: str) -> None:
@@ -46,7 +52,9 @@ class Session:
         self.help_details = f"[Help: emergency {settings.emergency_contact} | support {settings.crisis_contact}]"
         self.show_source = show_source
         self.at_typing_prompt = False  # true while waiting at "You:", so a check-in can show the prompt again after it
-        self.conversation = Conversation(settings, GeminiBrain(settings), SavedMemory())
+        self.awaiting_morning_mood = False  # the next message answers a morning check-in, so a 1-10 in it is a mood score
+        self.health = SavedHealth()
+        self.conversation = Conversation(settings, GeminiBrain(settings), SavedMemory(), saved_health=self.health)
         self.memory_commands = MemoryCommands(self.conversation)
         self.voice = VoiceInput(settings.whisper_model)
         self.voice_out = VoiceOutput(settings.voice_name, settings.voice_rate, settings.voice_volume,
@@ -60,8 +68,47 @@ class Session:
         print(f"\n        [{kind.capitalize()} check-in]")
         say(prompt)
         _speak(self.voice_out, prompt)
+        if kind == "morning" and self.health.is_on:
+            self.awaiting_morning_mood = True  # a 1-10 in the reply is this morning's mood
         if self.at_typing_prompt:
             print("\nYou:    ", end="", flush=True)
+
+    def _health_command(self, message: str) -> str | None:
+        """Handle a /health command. Returns the text to show, or None if this is not a health command."""
+        lowered = message.lower().strip()
+        if lowered in ("/health", "/health view"):
+            return "\n".join(self.health.summary())
+        if lowered == "/health on":
+            self.health.switch(True)
+            return HEALTH_ON_NOTE
+        if lowered == "/health off":
+            self.health.switch(False)
+            return HEALTH_OFF_NOTE
+        if lowered.startswith("/health export"):
+            folder = message.split(maxsplit=2)[2].strip().strip('"') if len(message.split()) > 2 else ""
+            if not folder:
+                return "Tell me where to write it, for example: /health export C:\\Users\\you\\Documents\\baymaxz-health"
+            written = self.health.export(folder)
+            return f"Wrote your health log to {written}." if written else "I couldn't write the export. Check the folder and try again."
+        if lowered == "/health delete":
+            removed = self.health.delete_all()
+            if removed is None:
+                return "I couldn't open the health log, so nothing was deleted."
+            return f"Deleted {removed} health {'entry' if removed == 1 else 'entries'}. This can't be undone."
+        if lowered.startswith("/health"):
+            return HEALTH_HELP_NOTE
+        return None
+
+    def _capture_morning_mood(self, message: str) -> None:
+        """Log a mood score from a morning check-in answer, if it has one and isn't about pain."""
+        if not self.awaiting_morning_mood:
+            return
+        self.awaiting_morning_mood = False
+        if PAIN_WORD.search(normalise(message)):  # a number beside pain is a pain score, handled elsewhere
+            return
+        score = read_scale(message)
+        if score is not None:
+            self.health.log_mood(score)
 
     def handle(self, message: str) -> bool:
         """Answer one message. Returns False when the person has said goodbye."""
@@ -85,6 +132,9 @@ class Session:
             else:
                 print(SNOOZE_NONE_NOTE)
             return True
+        if lowered.startswith("/health"):
+            print(self._health_command(message))
+            return True
         if lowered.rstrip(".!") in GOODBYES:
             if self.conversation.urgent_help_needed:
                 print(self.help_details)
@@ -96,6 +146,7 @@ class Session:
         if answer is not None:
             print(answer)
             return True
+        self._capture_morning_mood(message)
         reply = self.conversation.respond(message)
         say(reply.text)
         _speak(self.voice_out, reply.text)
@@ -156,7 +207,9 @@ def run(session: Session, settings) -> None:
         print(PRIVACY_NOTE)
     print(session.memory_commands.status())
     print("Type /help for help contacts, /talk to speak once (no interrupting), /conversation to talk back and forth (you can interrupt him there), "
-          "/speak off to stop spoken replies, /memory for what is saved, or /quit to leave.")
+          "/speak off to stop spoken replies, /memory for what is saved, /health for the health log, or /quit to leave.")
+    if session.health.is_on:
+        print("Health logging is on: mood and pain stay on this computer, never sent to Gemini. /health shows it; /health off stops it.")
     if session.routines.enabled:
         print(f"Daily check-ins: morning {session.routines.morning:%H:%M}, evening {session.routines.evening:%H:%M}. "
               "/snooze 30 asks later, /daily off stops them, and none come during quiet hours.")

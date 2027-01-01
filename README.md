@@ -51,6 +51,8 @@ Type `/help` for your help contacts and `/quit` to leave. Add `--show-source` to
 
 Messages go to Google Gemini unless the local safety check handles them, and people may review free-tier content. Leave out names and private details.
 
+Health logging is **off** until you type `/health on`. When on, pain you mention and the mood you give at a morning check-in are kept on this computer in a separate file, **never sent to Gemini** (unlike conversation text). If pain builds across several days, Baymaxz suggests seeing a doctor. `/health` shows the log, `/health export <folder>` writes CSV copies, and `/health delete` erases it. Baymaxz never comments on mood trends; your mood is yours to see in the log.
+
 Memory is off until you type `/memory on`. Then type `remember this` to save the last thing you said, or `remember that ...`. `ask me about my interview on Friday` or `check in with me tomorrow` makes Baymaxz ask once, when you next open him from that day. You can also ask in your own words. Look for `[Saved: ...]`: without that line, nothing was saved. `/memory` shows what is saved and every command. Saving happens on this computer; matching facts are sent to Gemini with later messages.
 
 ## Test
