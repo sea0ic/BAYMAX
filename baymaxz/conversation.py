@@ -40,6 +40,28 @@ SAVED_FACTS_GUIDANCE = (
     "A fact can be out of date: if it was saved months ago, or its date has passed, ask whether it still holds instead of treating it as current.")
 QUIET_REPLY = "I'm right here, listening."
 URGENT_LEVELS = {SafetyLevel.CRISIS, SafetyLevel.POSSIBLE_OVERDOSE, SafetyLevel.RED_FLAG}
+# The levels whose fixed reply suggests seeing a doctor (not an emergency). Declining one quiets the cross-day trend.
+DOCTOR_NUDGE_LEVELS = {SafetyLevel.SEVERE_PAIN, SafetyLevel.HIGH_PAIN, SafetyLevel.WORSENING}
+# A clear "no" to a doctor nudge, read on normalised text. Only checked right after Baymaxz suggested a doctor,
+# so a plain "no" is safe to treat as declining. When unsure we do not record it, and the nudge may come again.
+_DECLINES_A_DOCTOR = re.compile(
+    r"^(?:no|nope|nah)\b"
+    r"|\bno (?:thanks|thank you|doctor|doctors|gp|need)\b"
+    r"|\bnot (?:now|today|yet|gonna|going to)\b"
+    r"|\bmaybe (?:later|another time|some other time)\b"
+    r"|\b(?:id|i would)? ?rather not\b"
+    r"|\b(?:dont|do not|wont|will not) (?:see|go|visit|call|contact|bother|want|need)\b"
+    r"|\b(?:cant|cannot) afford\b"
+    r"|\b(?:ill|i will|im|i am) (?:be )?(?:fine|okay|ok|alright)\b"
+    r"|\bill (?:manage|cope|be alright)\b")
+# If they are actually taking it up, it is not a decline, even if the words above appear ("no need, I already booked").
+_ACCEPTS_A_DOCTOR = re.compile(
+    r"\b(?:booked|an appointment|ill go|i will go|ill call|i will call|i called|ive called|i went|i saw|ill see|i will see|going to go|will book)\b")
+
+
+def _declines_a_doctor(message: str) -> bool:
+    text = normalise(message)
+    return bool(_DECLINES_A_DOCTOR.search(text)) and not _ACCEPTS_A_DOCTOR.search(text)
 
 
 @dataclass(frozen=True)
@@ -96,6 +118,7 @@ class Conversation:
         self._last_reply = ""
         self._latest_pain_score: int | None = None
         self._user_just_mentioned_pain = False
+        self._just_suggested_a_doctor = False  # the last reply suggested a doctor, so the next message may decline it
         self._waiting_for_crisis_answer = False
         self._urgent_help_needed = False
         self._is_emotional_crisis = False
@@ -206,6 +229,9 @@ class Conversation:
         return Reply("Thanks, that's clear now." if line.startswith("[Saved") else "Thanks for telling me the day.", "local memory", memory_line=line)
 
     def _choose_reply(self, message: str) -> Reply:
+        just_nudged, self._just_suggested_a_doctor = self._just_suggested_a_doctor, False
+        if just_nudged and _declines_a_doctor(message) and self._saved_health is not None and self._saved_health.is_on:
+            self._saved_health.record_nudge_decline()  # de-nagging: the cross-day trend will now stay quiet for a week
         waiting, self._waiting_for_a_day, self._heard_request = self._waiting_for_a_day, None, None
         previous_pain_score = self._latest_pain_score
         pain_is_the_topic = self._just_asked_about_pain() or self._user_just_mentioned_pain
@@ -234,6 +260,7 @@ class Conversation:
         if result.level is not SafetyLevel.NORMAL:
             text = safety_replies.safety_reply(result.level, self._settings, result.pain_score, previous_pain_score)
             self._remember(message, text)
+            self._just_suggested_a_doctor = result.level in DOCTOR_NUDGE_LEVELS
             return self._local(text, show_help=result.level is SafetyLevel.SEVERE_PAIN)
         day = remember_intent.read_only_a_day(message, self._saved_memory.today) if waiting else None
         if day:
@@ -250,6 +277,8 @@ class Conversation:
     def _pain_trend_suggests_a_doctor(self) -> bool:
         if self._saved_health is None or not self._saved_health.is_on:
             return False
+        if self._saved_health.nudge_declined_recently():
+            return False  # de-nagging: they declined recently. A high score today still fires through the safety check.
         return self._saved_health.pain_trend().suggests_a_doctor
 
     def _start_urgent_help(self, level: SafetyLevel) -> Reply:

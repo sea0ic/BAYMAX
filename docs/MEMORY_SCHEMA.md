@@ -1,6 +1,6 @@
 # Proposed memory schema
 
-**Built in Phase 7 (30 December 2026).** The hold was lifted at the owner's request. The `mood_entries`, `water_entries`, `sleep_entries` and `pain_entries` tables are now built, in a **separate file** from the facts memory (`baymaxz_health.sqlite3`), implemented in [baymaxz/health_log.py](../baymaxz/health_log.py). Health logging is opt-in (off until `/health on`). `habits`, `habit_entries` and `free_text_notes` below are still design-only. The facts memory from Phase 2 stays as described in [PHASE2_MEMORY_PLAN.md](PHASE2_MEMORY_PLAN.md).
+**Built in Phase 7 (30 December 2026).** The hold was lifted at the owner's request. The `mood_entries`, `water_entries`, `sleep_entries` and `pain_entries` tables are now built, in a **separate file** from the facts memory (`baymaxz_health.sqlite3`), implemented in [baymaxz/health_log.py](../baymaxz/health_log.py). Health logging is opt-in (off until `/health on`). Schema **version 2** (1 January 2027) adds `doctor_nudge_declines`, so a declined doctor nudge stops the cross-day pain trend repeating it for a week; a migration keeps every existing row. `habits`, `habit_entries` and `free_text_notes` below are still design-only. The facts memory from Phase 2 stays as described in [PHASE2_MEMORY_PLAN.md](PHASE2_MEMORY_PLAN.md).
 
 The topic rule still holds: stored mood is shown to the person in their own log and used for nothing else. The only trend Baymaxz speaks of is a **pain** trend, and only to suggest a doctor (a safety action under [SAFETY_AND_ESCALATION.md](SAFETY_AND_ESCALATION.md) section 6). Mood is never used for a spoken remark such as "you've felt low three days this week".
 
@@ -54,6 +54,11 @@ CREATE TABLE pain_entries (
     help_suggested INTEGER NOT NULL DEFAULT 0 CHECK (help_suggested IN (0, 1))
 ) STRICT;
 
+CREATE TABLE doctor_nudge_declines ( -- built, version 2: de-nagging the cross-day doctor nudge
+    decline_id  INTEGER PRIMARY KEY,
+    occurred_at TEXT NOT NULL -- when the person declined a doctor nudge
+) STRICT;
+
 CREATE TABLE habits (
     habit_id   INTEGER PRIMARY KEY,
     habit_name TEXT NOT NULL UNIQUE,
@@ -81,6 +86,7 @@ CREATE INDEX mood_entries_by_time ON mood_entries (occurred_at);
 CREATE INDEX water_entries_by_time ON water_entries (occurred_at);
 CREATE INDEX sleep_entries_by_time ON sleep_entries (occurred_at);
 CREATE INDEX pain_entries_by_time ON pain_entries (occurred_at);
+CREATE INDEX doctor_nudge_declines_by_time ON doctor_nudge_declines (occurred_at);
 CREATE INDEX habit_entries_by_time ON habit_entries (occurred_at);
 CREATE INDEX free_text_notes_by_time ON free_text_notes (occurred_at);
 ```

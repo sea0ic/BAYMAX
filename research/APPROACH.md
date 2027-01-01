@@ -213,7 +213,15 @@
 - **How the topic rule is kept** (the reason for the original hold): mood is stored and shown to the person in their own log, but Baymaxz never says a mood trend such as "you've felt low three days". The only trend he speaks is a pain trend, and only as a doctor nudge, which is a safety action, not a topic remark. The nudge is enforced in `conversation.py` after the existing crisis, red-flag and high-pain checks, so it can never override them.
 - **Privacy:** separate file so "delete all health data" is one action; `secure_delete` on; path kept outside the public repo; health data is never put in a Gemini prompt.
 - **Tested:** 38 new offline tests (`test_health_log.py`, `test_health_in_conversation.py`, `test_health_commands.py`): the store and its range checks, both section-6 trend rules, the doctor nudge never overriding a crisis or red flag, the `/health` commands, and mood capture (and that a number beside a pain word is not taken as mood). All 420 offline tests pass. A live CLI run logged a knee pain of 6, showed it in `/health`, and deleted it.
-- **Not built yet:** water and sleep amounts are not captured from free text (an amount can't be read reliably, and guessing one would fabricate health data), `habits`/`free_text_notes` tables, and de-nagging when a doctor nudge is declined across days. A trend view in the desktop window waits for Phase 8.
+- **Not built yet:** water and sleep amounts are not captured from free text (an amount can't be read reliably, and guessing one would fabricate health data), and the `habits`/`free_text_notes` tables. A trend view in the desktop window waits for Phase 8.
+
+### 27. De-nagging the doctor nudge (1 January 2027)
+
+- **Problem:** the cross-day pain trend nudges toward a doctor, but nothing stopped it repeating that nudge day after day once the person had already said no. Being nagged is the opposite of care.
+- **Approach:** record a decline on this computer, then keep only the cross-day *trend* nudge quiet for a week (`DE_NAG_DAYS`). The health schema is now version 2, with a migration that keeps every row and adds one `doctor_nudge_declines` table. A decline is read only in the message straight after Baymaxz suggested a doctor, so a plain "no" is safe to treat as declining; when unsure, nothing is recorded and the nudge may still come (the safe default is to keep nudging). "No need, I already booked" is taking it up, not declining.
+- **Kept safe:** de-nagging touches only the trend nudge. A high or severe pain score today still gets the fixed safety reply through the local check, because that path is never gated. "Delete all health data" now clears the declines too.
+- **Tests:** 14 new offline tests (store-level record/window/off-gating, the version-1 migration, and the conversation recording a decline then staying quiet, while an acute score still gets help). All 434 offline tests pass.
+- **Not done:** re-nagging sooner if a new, worse trend builds within the quiet week. Left out because the acute safety path already catches a genuinely high score on any day.
 
 ### The idea behind the memory plan
 

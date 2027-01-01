@@ -45,6 +45,7 @@ How sure we are:
 | 24 | **A privacy rule is kept best by splitting storage, not by discipline.** Health data is its own file, so "delete it all" is one action and it can never be swept into a Gemini prompt with the facts | `baymaxz/health_log.py`, separate `baymaxz_health.sqlite3`, 30 December 2026 | Judgement |
 | 25 | **The topic rule is kept by what Baymaxz may say, not by what he may store.** Mood is stored and shown to the person, but only a pain trend is spoken, and only as a doctor nudge. So logging and the "no mood-trend remarks" rule can both hold | Phase 7 design; enforced in `conversation.py` after the safety checks | Judgement, tested offline |
 | 26 | **Don't store a number you had to guess.** Water and sleep amounts are not captured from vague answers, because a guessed amount is fabricated health data; a missing entry means "unknown" | `MEMORY_SCHEMA.md` principle; capture is mood (a given 1-10) and pain only | Judgement |
+| 27 | **De-nag only where a miss is harmless.** After a doctor nudge is declined, silence only the cross-day *trend* nudge, for a week. An acute high score still fires, because it goes through the ungated safety check. So a missed decline just means one more gentle nudge, never a missed emergency | `conversation.py` gate on `nudge_declined_recently`; `health_log.py` `doctor_nudge_declines`, schema v2, 1 January 2027 | Judgement, tested offline |
 
 ## Testing
 

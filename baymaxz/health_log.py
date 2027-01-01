@@ -19,7 +19,18 @@ from typing import Callable
 
 from baymaxz.settings import PROJECT_FOLDER
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
+DE_NAG_DAYS = 7  # after the person declines a doctor nudge, the cross-day trend stays quiet for a week, not forever
+
+# Added in version 2, so it is also run as a migration on an existing version-1 file, keeping every row.
+DOCTOR_NUDGE_DECLINES_TABLE = """
+CREATE TABLE doctor_nudge_declines (
+    decline_id  INTEGER PRIMARY KEY,
+    occurred_at TEXT NOT NULL
+) STRICT;
+CREATE INDEX doctor_nudge_declines_by_time ON doctor_nudge_declines (occurred_at);
+"""
+
 SCHEMA = f"""
 CREATE TABLE mood_entries (
     mood_entry_id INTEGER PRIMARY KEY,
@@ -59,7 +70,7 @@ CREATE TABLE pain_entries (
 
 CREATE TABLE health_switch (is_on INTEGER NOT NULL CHECK (is_on IN (0, 1)));
 INSERT INTO health_switch (is_on) VALUES (0);
-
+{DOCTOR_NUDGE_DECLINES_TABLE}
 CREATE INDEX mood_entries_by_time ON mood_entries (occurred_at);
 CREATE INDEX water_entries_by_time ON water_entries (occurred_at);
 CREATE INDEX sleep_entries_by_time ON sleep_entries (occurred_at);
@@ -107,6 +118,8 @@ class HealthLog:
             version = self._database.execute("PRAGMA user_version").fetchone()[0]
             if version == 0:
                 self._database.executescript(f"BEGIN;{SCHEMA}COMMIT;")
+            elif version == 1:
+                self._migrate_1_to_2()
             elif version != SCHEMA_VERSION:
                 raise RuntimeError(f"The health file has version {version}, but this program expects {SCHEMA_VERSION}.")
         except BaseException:
@@ -131,6 +144,32 @@ class HealthLog:
     def switch(self, on: bool) -> None:
         with self._database:
             self._database.execute("UPDATE health_switch SET is_on = ?", (int(on),))
+
+    def _migrate_1_to_2(self) -> None:
+        """Add the doctor-nudge-declines table. Every existing entry is kept."""
+        self._database.executescript(
+            f"BEGIN;{DOCTOR_NUDGE_DECLINES_TABLE}PRAGMA user_version = {SCHEMA_VERSION};COMMIT;")
+
+    # De-nagging the cross-day pain nudge: record a decline, so the trend does not keep suggesting a doctor every day
+
+    def record_nudge_decline(self, occurred_at: datetime | None = None) -> int | None:
+        """Note that the person declined a doctor nudge. Returns the new row id, or None when logging is off."""
+        if not self.is_on:
+            return None
+        now = self._now()
+        with self._database:
+            cursor = self._database.execute(
+                "INSERT INTO doctor_nudge_declines (occurred_at) VALUES (?)", (_stamp(occurred_at or now),))
+        return cursor.lastrowid
+
+    def nudge_declined_recently(self, days: int = DE_NAG_DAYS, now: datetime | None = None) -> bool:
+        """True if a doctor nudge was declined within the last `days` days (today included)."""
+        today = (now or self._now()).astimezone().date()
+        start = today - timedelta(days=days - 1)
+        for (occurred_at,) in self._database.execute("SELECT occurred_at FROM doctor_nudge_declines"):
+            if datetime.fromisoformat(occurred_at).astimezone().date() >= start:
+                return True
+        return False
 
     # Logging. Each returns the new row id, or None when logging is off or the value is out of range.
 
@@ -253,6 +292,7 @@ class HealthLog:
         with self._database:
             for kind in KINDS:
                 deleted += self._database.execute(f"DELETE FROM {kind}_entries").rowcount
+            self._database.execute("DELETE FROM doctor_nudge_declines")  # health metadata, gone with the rest
         self._database.execute("VACUUM")  # secure_delete overwrote the rows; VACUUM reclaims the space
         return deleted
 
@@ -290,6 +330,12 @@ class SavedHealth:
 
     def pain_trend(self, body_area: str | None = None) -> PainTrend:
         return self._ask(lambda log: log.pain_trend(body_area)) or PainTrend()
+
+    def record_nudge_decline(self) -> None:
+        self._ask(lambda log: log.record_nudge_decline())
+
+    def nudge_declined_recently(self, days: int = DE_NAG_DAYS) -> bool:
+        return bool(self._ask(lambda log: log.nudge_declined_recently(days)))
 
     def summary(self, days: int = 14) -> list[str]:
         return self._ask(lambda log: log.summary(days)) or ["I can't open the health log right now."]
