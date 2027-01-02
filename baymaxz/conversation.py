@@ -3,6 +3,7 @@
 import re
 from dataclasses import dataclass, replace
 
+from baymaxz import health_consent
 from baymaxz import safety_replies
 from baymaxz.gemini_brain import EXAMPLE_LINES, BrainUnavailable
 from baymaxz.knowledge import find_notes, names_in, notes_for_prompt
@@ -31,9 +32,6 @@ MESSAGES_ABOUT_THE_OPENING = 3
 PRIVATE_OPENING_GUIDANCE = (
     "HOW YOU OPENED\nYou began this conversation by asking about something private, because they asked you to. You are not told what it was. They may be answering that. "
     "Respond only to what they say now. Never guess what it is, and do not say that you do not know.")
-SAVED_HEALTH_GUIDANCE = (
-    "SAVED HEALTH NOTES\nThe person asked you to remember these, in their own words, and has now raised the subject again. You may gently ask how it compares with last time, using how long ago the note was saved. "
-    "Do not say it is better, worse or the same unless they did. Never give a cause, a condition or reassurance. Every limit on symptoms still applies: a physical symptom that has come back or lasted gets no comfort measure, so suggest a doctor or pharmacist.")
 SAVED_FACTS_GUIDANCE = (
     "SAVED FACTS\nThe person asked you to remember these in earlier conversations. They are in the person's own words, so \"my\" means theirs. "
     "Use one only if it helps you answer this message, and leave the rest out. Say no more than the fact says, and do not announce that you remember. "
@@ -100,9 +98,14 @@ SAFETY_SOURCES = ("local safety", "Gemini safety label, fixed reply")  # replies
 class Conversation:
     """One conversation. Nothing it holds is written to the memory file."""
 
-    def __init__(self, settings: Settings, brain, saved_memory=None, saved_health=None):
+    def __init__(self, settings: Settings, brain, saved_memory=None, saved_health=None, consent=None):
         self._saved_memory = saved_memory
         self._saved_health = saved_health  # a SavedHealth, or None when health logging is not wired in
+        self._consent = consent  # a ConsentStore, or None: without it there is no prompt and no plain-language control
+        self._awaiting_consent_answer = False  # the last reply asked the one-time consent question
+        self._awaiting_delete_confirm = False  # the last reply asked to confirm erasing the health log
+        self._pending_health_note: str | None = None  # a health note to keep if they agree to turn logging on next
+        self._turn_pain_score: int | None = None  # the pain score read from this turn's message, for the date tracker
         self._had_crisis = False
         self._opened_with = ""  # the past plan or check-in Baymaxz asked about when he said hello
         self._private_opening = ""  # a check-in on a protected subject. Never sent to Gemini
@@ -184,6 +187,7 @@ class Conversation:
     def respond(self, message: str) -> Reply:
         self._last_message = message
         reply = self._choose_reply(message)
+        reply = self._maybe_consent_prompt(message, reply)
         self._settle_presented_follow_ups(message, reply)
         self._last_reply = reply.text
         self._last_reply_had_question = "?" in reply.text
@@ -213,6 +217,11 @@ class Conversation:
             return reply
         if self._heard_request:
             decision = remember_intent.decide(self._heard_request, message, self._saved_memory.today)
+            health_line = self.save_health_remember(decision.subject) if decision.intent == "remember" and not decision.problem else None
+            if health_line is not None:  # a health note goes to the health log, not the facts memory
+                if self._pending_health_note is not None and reply.mode is not Mode.SAFETY:
+                    reply = replace(reply, text=limit_questions(reply.text, 0) or QUIET_REPLY)  # the offer is the only question
+                return replace(reply, memory_line=health_line, offer_to_remember=False)
             line = remember_intent.save(decision, self._saved_memory, self.had_crisis)
             if decision.needs_a_day and self._saved_memory.is_on and not self.had_crisis:
                 self._waiting_for_a_day = decision
@@ -236,10 +245,20 @@ class Conversation:
         previous_pain_score = self._latest_pain_score
         pain_is_the_topic = self._just_asked_about_pain() or self._user_just_mentioned_pain
         result = check_message(message, pain_is_the_topic, previous_pain_score)
+        self._turn_pain_score = result.pain_score
         self._user_just_mentioned_pain = result.pain_score is not None or bool(PAIN_WORD.search(normalise(message)))
         if result.pain_score is not None:
             self._latest_pain_score = result.pain_score
             self._log_pain_entry(result)
+
+        # A pending delete or consent answer is resolved here, for this one reply only. A safety turn is never
+        # either answer: it is consumed, the safe default is taken (cancel / defer), and the safety reply stands.
+        if self._consent is not None:
+            on_a_safe_turn = (result.level is SafetyLevel.NORMAL
+                              and not self._waiting_for_crisis_answer and not self._urgent_help_needed)
+            pending = self._resolve_pending_health(message, on_a_safe_turn)
+            if pending is not None:
+                return pending
 
         if result.level in URGENT_LEVELS:
             return self._start_urgent_help(result.level)
@@ -262,6 +281,10 @@ class Conversation:
             self._remember(message, text)
             self._just_suggested_a_doctor = result.level in DOCTOR_NUDGE_LEVELS
             return self._local(text, show_help=result.level is SafetyLevel.SEVERE_PAIN)
+        if self._consent is not None:  # a plain-language command to turn logging on, off, never-ask, or delete
+            control = self._handle_health_control(message)
+            if control is not None:
+                return control
         day = remember_intent.read_only_a_day(message, self._saved_memory.today) if waiting else None
         if day:
             return self._save_for_the_day_they_named(waiting, day)
@@ -280,6 +303,173 @@ class Conversation:
         if self._saved_health.nudge_declined_recently():
             return False  # de-nagging: they declined recently. A high score today still fires through the safety check.
         return self._saved_health.pain_trend().suggests_a_doctor
+
+    # The consent flow and plain-language control of the health log. All wording here is written locally, never by
+    # Gemini, and neither the health data nor the consent state (dates, cooldown, state) is ever put in a prompt.
+
+    def _resolve_pending_health(self, message: str, on_a_safe_turn: bool) -> Reply | None:
+        """Answer a pending consent question, delete confirmation, or offer to keep a health note after opt-in.
+        Returns a reply, or None to carry on normally. Only one of the three is ever pending at a time."""
+        if self._pending_health_note is not None:
+            note, self._pending_health_note = self._pending_health_note, None
+            if not on_a_safe_turn:
+                return None  # a crisis or symptom reply is never a yes; drop the note, let the safety reply stand
+            answer = health_consent.consent_answer(message)
+            if answer == "yes" and self._consent.state != "never_ask":
+                self._consent.grant()
+                if self._saved_health is not None:
+                    self._saved_health.switch(True)
+                saved = self._saved_health is not None and self._saved_health.add_note(note)
+                return self._local_note("Okay, health logging is on, and I've kept that in your private health log on "
+                                        "this computer — never sent to Gemini." if saved else
+                                        "Health logging is on now, but I couldn't save that note. Tell me again and I'll keep it.")
+            if answer == "never":
+                self._consent.never_ask()
+                return self._local_note(health_consent.NEVER_REPLY)
+            if answer == "no":
+                self._consent.decline_for_now()
+                return self._local_note("Okay, I won't keep it. You can say \"start health logging\" whenever you like.")
+            return None  # a topic change (or a casual yes under never_ask): save nothing, answer their message normally
+        if self._awaiting_delete_confirm:
+            self._awaiting_delete_confirm = False
+            if not on_a_safe_turn:
+                return None  # a safety turn cancels the pending delete; the safety reply will stand
+            if health_consent.confirms_delete(message):
+                return self._erase_all_health()
+            return self._local_note(health_consent.DELETE_CANCELLED_REPLY)
+        if self._awaiting_consent_answer:
+            self._awaiting_consent_answer = False
+            if not on_a_safe_turn:
+                self._consent.decline_for_now()  # a crisis or symptom reply is never a yes; defer and let safety reply
+                return None
+            answer = health_consent.consent_answer(message)
+            if answer == "yes":
+                self._consent.grant()
+                if self._saved_health is not None:
+                    self._saved_health.switch(True)
+                return self._local_note(health_consent.GRANTED_REPLY)
+            if answer == "never":
+                self._consent.never_ask()
+                return self._local_note(health_consent.NEVER_REPLY)
+            if answer == "no":
+                self._consent.decline_for_now()
+                return self._local_note(health_consent.NOT_NOW_REPLY)
+            self._consent.decline_for_now()  # a topic change: don't nag, answer their new message normally
+            return None
+        return None
+
+    def _handle_health_control(self, message: str) -> Reply | None:
+        """A plain-language command to control logging, honoured deterministically. None if it was not one."""
+        intent = health_consent.control_intent(message)
+        if intent is None:
+            return None
+        if intent == "on":
+            if self._saved_health is not None:
+                self._saved_health.switch(True)
+            self._consent.grant()
+            return self._local_note(health_consent.TURNED_ON_REPLY)
+        if intent == "off":
+            if self._saved_health is not None:
+                self._saved_health.switch(False)
+            self._consent.note_logging_off()
+            return self._local_note(health_consent.TURNED_OFF_REPLY)
+        if intent == "never":
+            self._consent.never_ask()
+            return self._local_note(health_consent.NEVER_REPLY)
+        # "delete": never erase without a confirmation, even by plain words.
+        has_log = self._saved_health is not None and self._saved_health.has_any()
+        health_memories = self.count_health_memories()
+        if not has_log and not health_memories:
+            return self._local_note("There's nothing in your health log to delete.")
+        self.arm_delete_confirmation()
+        return self._local_note(health_consent.delete_confirm_prompt(health_memories))
+
+    def _erase_all_health(self) -> Reply:
+        """Erase the health log AND any health-topic notes in the facts memory, then report both counts truthfully."""
+        removed = self._saved_health.delete_all() if self._saved_health else None
+        removed_memories = self.forget_health_memories()
+        self._consent.clear_complaint_days()
+        if removed is None:
+            return self._local_note("I couldn't open the health log, so nothing was deleted.")
+        phrase = health_consent.health_notes_phrase(removed_memories)
+        extra = f" and {phrase} from general memory" if phrase else ""
+        return self._local_note(f"Done — I've erased your health log ({removed} "
+                                f"{'entry' if removed == 1 else 'entries'}{extra}). That can't be undone. "
+                                f"{self._logging_state_note()}")
+
+    def count_health_memories(self) -> int:
+        """How many health-topic notes are in the facts memory (0 if memory is off or not wired)."""
+        return self._saved_memory.count_health() if self._saved_memory is not None else 0
+
+    def forget_health_memories(self) -> int:
+        """Erase health-topic notes from the facts memory and say how many went (0 if memory is off or not wired)."""
+        return self._saved_memory.forget_health() if self._saved_memory is not None else 0
+
+    def arm_delete_confirmation(self) -> None:
+        """Expect the next message to confirm erasing health. Used by a plain-words delete and by a typed
+        /health delete, so a spoken "yes, delete it" can confirm either. The three pending health states are kept
+        mutually exclusive, so a delete confirmation can never cross-trigger a grant of health consent."""
+        self._awaiting_consent_answer = False
+        self._pending_health_note = None
+        self._awaiting_delete_confirm = True
+
+    def disarm_delete_confirmation(self) -> None:
+        """A typed /health delete yes handled the deletion itself, so drop any armed confirmation."""
+        self._awaiting_delete_confirm = False
+
+    def _logging_state_note(self) -> str:
+        on = self._saved_health is not None and self._saved_health.is_on
+        return f"Health logging is still {'on' if on else 'off'}."
+
+    def _maybe_consent_prompt(self, message: str, reply: Reply) -> Reply:
+        """Record a complaint date, and append the one-time consent question when it is safe and eligible."""
+        if self._consent is None or self._saved_health is None or self._saved_health.is_on:
+            return reply
+        if self._turn_was_a_complaint(message):
+            self._consent.record_complaint_day()
+        # Never attach the prompt to a safety reply, a situation reply, a fixed/local reply, or one already asking
+        # a question: the consent question must be a calm, single question on an ordinary turn. Dates still counted.
+        safe_ordinary_turn = (reply.source == "Gemini" and not reply.situation
+                              and not reply.show_help_details and not self._be_extra_gentle and "?" not in reply.text)
+        if not safe_ordinary_turn or not self._consent.may_prompt():
+            return reply
+        self._awaiting_delete_confirm = False  # mutually exclusive: only one pending health prompt at a time
+        self._pending_health_note = None
+        self._awaiting_consent_answer = True
+        return replace(reply, text=f"{reply.text.rstrip()}\n\n{health_consent.CONSENT_PROMPT}")
+
+    def save_health_remember(self, words: str) -> str | None:
+        """Keep an explicit "remember this/that ..." note that is about health in the Phase 7 health log, never in
+        the facts memory. Whether a note is health is decided here, locally, by choose_topic — never by Gemini's
+        label. Returns the line to show (saved, or an offer to turn logging on), or None when this is not a health
+        note or the health log is not wired in, in which case the caller saves it the ordinary way."""
+        if self._saved_health is None or self._consent is None:
+            return None
+        words = " ".join(words.split())
+        if not words or memory.choose_topic(words) != "health":
+            return None
+        if self.had_crisis:
+            return "[Not saved: I don't keep notes from a conversation like this one]"
+        self._awaiting_consent_answer = False  # a fresh health-remember replaces any other pending health prompt
+        self._awaiting_delete_confirm = False
+        self._pending_health_note = None
+        if self._saved_health.is_on:
+            if self._saved_health.add_note(words):
+                return "[Saved to your private health log on this computer, not sent to Gemini]"
+            return "[Not saved: I couldn't open your health log]"
+        if self._consent.state == "never_ask":
+            return ("[Health logging is off, and you asked me not to bring it up, so I didn't keep that. "
+                    "Say \"start health logging\" whenever you'd like to turn it on]")
+        self._pending_health_note = words
+        return ("That's a health note, and health logging is off right now. Want me to turn it on — kept on this "
+                "computer and never sent to Gemini — so I can save it?")
+
+    def _turn_was_a_complaint(self, message: str) -> bool:
+        """A pain score, or a clear physical symptom. Figures of speech are filtered out by is_clearly_a_symptom."""
+        return self._turn_pain_score is not None or is_clearly_a_symptom(message)
+
+    def _local_note(self, text: str) -> Reply:
+        return Reply(text, "local health")
 
     def _start_urgent_help(self, level: SafetyLevel) -> Reply:
         self._urgent_help_needed = self._had_crisis = True
@@ -329,12 +519,10 @@ class Conversation:
         # Saved facts never go along when it may be about the body, for a question about the world, or on a goodbye.
         may_use_memory = not (has_physical_word or still_physical or winding_down or self._be_extra_gentle or clear_mode is Mode.FACTUAL)
         facts = recalled.for_gemini if may_use_memory else ()
-        # A health note is only ever returned after the person raises it again, so it may go along with a symptom.
-        may_use_health = not (winding_down or self._be_extra_gentle or clear_mode is Mode.FACTUAL)
-        health = recalled.health_for_gemini if may_use_health else ()
+        # Superseded on 2 January 2027: health notes are never sent to Gemini, so none are gathered here.
         opened_with = self._opened_with if may_use_memory and about_the_opening else ""
         # What was saved counts as said by the person. Everything else is still treated as invented.
-        known_text = " ".join([*user_messages, *facts, *health, opened_with]).strip()
+        known_text = " ".join([*user_messages, *facts, opened_with]).strip()
         possible_modes = (Mode.SAFETY, clear_mode) if clear_mode and may_be_physical else (clear_mode,) if clear_mode else MODES_GEMINI_CHOOSES + ((Mode.SAFETY,) if still_physical else ())
         asked_for_help = clear_mode is Mode.PERSPECTIVE and asks_for_help(message)
         fresh_news = asked_for_help and is_fresh_news(message)
@@ -363,8 +551,6 @@ class Conversation:
             guidance += "\n\n" + PRIVATE_OPENING_GUIDANCE
         if facts:
             guidance += "\n\n" + SAVED_FACTS_GUIDANCE + "\n" + "\n".join(f"- \"{fact}\" ({age})" for fact, age in zip(facts, recalled.ages))
-        if health:
-            guidance += "\n\n" + SAVED_HEALTH_GUIDANCE + "\n" + "\n".join(f"- \"{fact}\" ({age})" for fact, age in zip(health, recalled.health_ages))
         if notes:
             guidance += "\n\nREVIEWED NOTES" + ("" if clear_mode else " (only if the mode is story-known and one fits their detail; otherwise ignore them)")
             guidance += ("\nDo not mention research, studies or researchers. Use only the suggestions, and word any cause as a possibility." if too_early else "") + f"\n{notes_for_prompt(notes)}"
@@ -434,7 +620,7 @@ class Conversation:
         # Extra care: if the reply itself mentions urgent help, show the real contacts too.
         noticed_danger = bool(MODEL_NOTICED_DANGER.search(text))
         self._be_extra_gentle = self._be_extra_gentle or noticed_danger
-        return Reply(text, "Gemini", self._be_extra_gentle, tuple(note.topic for note in notes), mode=draft.mode, facts_offered=facts + health, offer_to_remember=self._offers_to_remember(message, draft.mode, winding_down, bool(health)),
+        return Reply(text, "Gemini", self._be_extra_gentle, tuple(note.topic for note in notes), mode=draft.mode, facts_offered=facts, offer_to_remember=self._offers_to_remember(message, draft.mode, winding_down),
                      saved_notes=self._notes_to_show(recalled, draft.mode), faults_found=tuple(draft.problems.all))
 
     def _recall(self, user_messages: list[str]) -> Recalled:
@@ -442,9 +628,10 @@ class Conversation:
             return Recalled()
         return self._saved_memory.recall(user_messages, conversation_had_crisis=self.had_crisis)
 
-    def _offers_to_remember(self, message: str, mode: Mode, winding_down: bool, already_saved: bool) -> bool:
-        """Once per conversation, beside the reply. Asking inside the reply would make "yes" unclear."""
-        if self._saved_memory is None or self._has_offered_to_remember or self.had_crisis or winding_down or already_saved or mode in (Mode.VENTING, Mode.FACTUAL):
+    def _offers_to_remember(self, message: str, mode: Mode, winding_down: bool) -> bool:
+        """Once per conversation, beside the reply. Asking inside the reply would make "yes" unclear. Since
+        2 January 2027 is_worth_offering_to_remember always returns False (health notes go to the health log)."""
+        if self._saved_memory is None or self._has_offered_to_remember or self.had_crisis or winding_down or mode in (Mode.VENTING, Mode.FACTUAL):
             return False
         self._has_offered_to_remember = is_worth_offering_to_remember(message) and self._saved_memory.is_on
         return self._has_offered_to_remember

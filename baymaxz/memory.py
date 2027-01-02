@@ -146,7 +146,7 @@ class Recalled:
     """What one reply may use."""
     for_gemini: tuple[str, ...] = ()  # fact text only, never the person's original words
     ages: tuple[str, ...] = ()  # how old each of those facts is, in the same order
-    health_for_gemini: tuple[str, ...] = ()  # health notes the person saved and has now raised again (owner's decision, 28 December 2026)
+    health_for_gemini: tuple[str, ...] = ()  # always empty since 2 January 2027: health notes are never sent to Gemini (this reverses the 28 December 2026 decision)
     health_ages: tuple[str, ...] = ()
     held_back_words: frozenset[str] = field(default=frozenset(), compare=False, repr=False)  # for checking the reply here. Never show or send these
     only_here: tuple[Memory, ...] = ()  # breakup and bereavement facts the person raised: show them on this computer, never send them
@@ -429,10 +429,11 @@ class MemoryStore:
             elif _strength(cues, recent):
                 ordinary.append((-_strength(cues, recent), -memory.memory_id, memory))
         best_ordinary, best_protected = ([item[2] for item in sorted(found, key=lambda item: item[:2])[:MOST_FACTS_PER_REPLY]] for found in (ordinary, protected))
-        health = [memory for memory in best_protected if memory.topic == "health"]
-        already_known = _words(" ".join(user_messages + [memory.fact_text for memory in best_ordinary + health]))
+        already_known = _words(" ".join(user_messages + [memory.fact_text for memory in best_ordinary]))
+        # Superseded on 2 January 2027: health notes are NEVER handed to Gemini (health_for_gemini stays empty). They
+        # still shape held_back above, so Baymaxz won't volunteer a saved health detail, and still show in /memory.
         return Recalled(tuple(memory.fact_text for memory in best_ordinary), tuple(self._age(memory) for memory in best_ordinary),
-                        tuple(memory.fact_text for memory in health), tuple(self._age(memory) for memory in health),
+                        (), (),
                         frozenset(held_back - already_known), tuple(memory for memory in best_protected if memory.topic != "health"))
 
     def take_plan_to_ask_about(self, *, conversation_had_crisis: bool) -> str | None:
@@ -543,6 +544,16 @@ class MemoryStore:
             self._database.execute("DELETE FROM check_in_requests")
             return self._database.execute("DELETE FROM memories").rowcount
 
+    def count_health(self) -> int:
+        """How many health-topic notes are saved, for the health-delete warning. These never go to Gemini."""
+        self._delete_expired()
+        return self._database.execute("SELECT COUNT(*) FROM memories WHERE topic = 'health'").fetchone()[0]
+
+    def forget_health(self) -> int:
+        """Erase every health-topic note, so /health delete clears health wherever it lives. Other topics are untouched."""
+        with self._database:
+            return self._database.execute("DELETE FROM memories WHERE topic = 'health'").rowcount
+
     # Inside
 
     def _rows(self) -> list[tuple[Memory, set[str]]]:
@@ -620,6 +631,14 @@ class SavedMemory:
     def is_on(self) -> bool:
         return bool(self._ask(lambda store: store.is_on))
 
+    def count_health(self) -> int:
+        """How many health-topic notes are in the facts memory (0 if memory is off or unreadable)."""
+        return self._ask(lambda store: store.count_health()) or 0
+
+    def forget_health(self) -> int:
+        """Erase health-topic notes from the facts memory and say how many went (0 if memory is off or unreadable)."""
+        return self._ask(lambda store: store.forget_health()) or 0
+
     def _ask(self, question):
         try:
             if self._path.exists():
@@ -636,10 +655,10 @@ def declines(message: str) -> bool:
 
 
 def is_worth_offering_to_remember(message: str) -> bool:
-    """How someone is right now, in few enough words to keep. Never offered for a breakup, a death or a crisis."""
-    text = message
-    return (len(text.split()) <= MOST_WORDS_IN_A_FACT and "?" not in text and choose_topic(text) == "health" and bool(re.search(r"\b(?:i|im|ive|my|me)\b", normalise(text)))
-            and not is_about_a_crisis(text) and not _PRIVATE_DETAIL.search(text) and not _SCORE.search(text))
+    """Superseded on 2 January 2027. This offer only ever fired on health-topic messages, to keep "how you are" as
+    a 14-day note in the facts memory. Health notes now live solely in the Phase 7 health log (saved through the
+    consent path), and no health text is ever sent to Gemini, so Baymaxz no longer nudges "remember this" here."""
+    return False
 
 
 _MONTHS = {name: number for number, name in enumerate("january february march april may june july august september october november december".split(), 1)}

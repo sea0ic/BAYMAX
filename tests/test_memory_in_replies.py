@@ -155,34 +155,25 @@ class YesterdayTests(RepliesTestCase):
         with MemoryStore(self.path) as store:
             store.switch(True)
 
-    def test_a_sore_leg_and_a_bad_day_are_remembered_tomorrow(self):
+    def test_a_health_note_kept_in_memory_is_never_sent_to_gemini(self):
+        # Superseded on 2 January 2027: a health note kept in the facts memory stays local and is never sent to
+        # Gemini the next day (this reverses the 28 December 2026 decision). Here health logging is not wired, so
+        # the note still lands in the facts memory; the point is that raising it again sends nothing to Gemini.
         self.now = datetime.now(timezone.utc)
         self.switch_on()
-        for today, tomorrow in (("My leg is hurting", "My leg still hurts"), ("I had a bad day", "It was another awful day")):
-            conversation = self.start(BrainReply("I'm sorry. When did it start?", mode=Mode.SAFETY))
-            self.assertTrue(conversation.respond(today).offer_to_remember, today)
-            self.assertIn("kept until", self.commands(conversation).answer("remember this"))
-            self.now += timedelta(days=1)
-            reply = self.start(BrainReply("Still there, then. How does it compare with yesterday?", mode=Mode.SAFETY)).respond(tomorrow)
-            self.assertIn(f'"{today}" (saved yesterday)', self.brain.requests[0][1])
-            self.assertIn("suggest a doctor", self.brain.requests[0][1])
-            self.assertEqual((reply.facts_offered, reply.offer_to_remember), ((today,), False))
-            self.now -= timedelta(days=1)
+        self.assertIn("[health", self.commands(self.start()).answer("remember that my knee is injured"))
+        self.now += timedelta(days=1)
+        reply = self.start(BrainReply("How is it today?", mode=Mode.SAFETY)).respond("My knee hurts again")
+        self.assertNotIn("knee is injured", self.brain.everything_sent())
+        self.assertEqual((reply.facts_offered, reply.offer_to_remember), ((), False))
 
-    def test_the_offer_comes_once_and_only_when_it_fits(self):
-        conversation = self.start()
-        self.assertFalse(conversation.respond("My leg is hurting").offer_to_remember)  # memory is off
+    def test_the_remember_this_nudge_is_gone_for_health(self):
+        # Superseded on 2 January 2027: the "remember this?" nudge only ever appeared for health, and health now goes
+        # to the Phase 7 health log (via consent), so the nudge is gone entirely.
         self.switch_on()
         conversation = self.start()
-        for message in ("Hi", "I like jazz", "My ex called", "My grandmother died", "Why do legs hurt?"):
+        for message in ("Hi", "I like jazz", "My leg is hurting", "I had a bad day", "My arm is hurting"):
             self.assertFalse(conversation.respond(message).offer_to_remember, message)
-        self.assertTrue(conversation.respond("My leg is hurting").offer_to_remember)
-        self.assertFalse(conversation.respond("My arm is hurting").offer_to_remember)
-        self.assertFalse(self.start().respond("Just let me vent, I'm so tired").offer_to_remember)
-        conversation = self.start()
-        conversation.respond("I can't do this anymore")
-        conversation.respond("No, not at all")
-        self.assertFalse(conversation.respond("I had a bad day").offer_to_remember)
 
     def test_nothing_is_saved_until_the_person_says_so(self):
         self.switch_on()

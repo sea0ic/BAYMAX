@@ -225,7 +225,7 @@ The owner accepts the privacy trade-off for personal use and keeps real health d
 These rules reduce what is shared:
 
 1. Crisis and red-flag messages **that the local check recognises** are never sent to Gemini, then or later. Unrecognised ones are sent like any other message, and Gemini's safety label is the backup.
-2. Never send names, contacts, the database or raw history. Send only the current conversation (its last 60 messages at most) and, if memory is switched on, up to two matching ordinary facts and the saved health notes the person has raised again.
+2. Never send names, contacts, the database or raw history. Send only the current conversation (its last 60 messages at most) and, if memory is switched on, up to two matching ordinary facts. **Health is never sent to Gemini at all** — not the Phase 7 health log, and not health-tagged notes in the facts memory. (This supersedes the 28 December 2026 decision to send saved health notes once the person raised the subject again; reversed by the owner on 2 January 2027.)
 3. Baymaxz tells the user once, clearly, that conversation text leaves the computer.
 4. Do not ask for identifying details, especially in emotional conversations.
 5. Keep the code that calls the model in one place, so the provider can be changed later.
@@ -345,3 +345,23 @@ Psychology, learning science and philosophy may be used in conversation, through
 - [docs/KNOWLEDGE_ARCHITECTURE.md](docs/KNOWLEDGE_ARCHITECTURE.md) explains what this can and cannot do.
 - A work is added only after the relevant part has been read. *How Do You Live?* by Genzaburo Yoshino is on hold for that reason.
 - All of this is a friend's perspective, never medical or mental-health advice, and always below the safety document.
+
+## 11. The health log: consent, and the one exception to the topic rule
+
+**The topic rule.** Baymaxz never raises health on its own initiative, and never speaks a mood trend. It only ever speaks of a health pattern to suggest a doctor for a cross-day **pain** trend, which is a safety action under [docs/SAFETY_AND_ESCALATION.md](docs/SAFETY_AND_ESCALATION.md) section 6. Stored mood and notes are shown back only when the person asks. Implemented in [baymaxz/health_log.py](baymaxz/health_log.py); see [docs/MEMORY_SCHEMA.md](docs/MEMORY_SCHEMA.md).
+
+**Default off, never silent.** Health logging starts off and is never started without a clear yes. Before consent, no pain, mood, habit or note row is ever written, and nothing is backfilled once it turns on — logging starts from that point forward.
+
+**The one narrow exception (owner-approved, 2 January 2027).** So that a companion need not be driven by commands, Baymaxz may raise health unprompted in exactly **one** extra way besides the safety nudges: a single, one-time consent question, asked only after a physical complaint has spanned more than one day. This is the sole addition to "never raise health first." It is asked once, accepts "not now" without pressing (rule 7), and is written locally — the wording never goes to Gemini. Built in [baymaxz/health_consent.py](baymaxz/health_consent.py).
+
+- **When it may be asked.** Safety is checked first; the prompt is never attached to a crisis, red-flag or high-pain reply, and is deferred to a later ordinary turn. It is only appended to a calm reply that does not already ask a question, so a turn never carries two questions. It fires only once a complaint has appeared on **two or more separate days** within the last week.
+- **Consent states.** `unasked` (default) → `granted` (logging on, never asked again), `not_now` (a 14-day cooldown before it may be offered again), or `never_ask` (never offered again; the person can still start it themselves). An explicit "not now" or a topic change both fall to `not_now`, without nagging.
+- **The temporary tracker.** To notice a cross-day repeat without storing any health detail while logging is off, only a short list of **calendar dates** (at most the last seven) is kept — no body parts, scores, symptom text or mood. It is cleared the moment the person answers the prompt, turns logging on or off, or chooses never-ask.
+- **Plain-language control, guaranteed by code.** Turning logging on or off, never-ask, and deleting are recognised by unit-tested local patterns, never by Gemini's phrasing; if intent is unclear, nothing changes. A bare "yes" only ever enables logging when the consent question is actually pending. Deleting by plain words asks for confirmation first, and never bypasses it.
+- **Privacy.** The consent state, the cooldown date and the date list live in their own small file in `%LOCALAPPDATA%\BAYMAXZ`, outside the repository, separate from the health database, never written into the exported CSVs, and never placed in a Gemini prompt.
+
+**One home for health (owner-approved, 2 January 2027).** Health used to be able to split across two stores with different rules: the Phase 7 health log, and 14-day "health" notes in the facts memory that Baymaxz would send back to Gemini once the person raised the subject. That was confusing and leaked health to Gemini, so it was reconciled:
+
+- **No health ever goes to Gemini.** Neither the health log nor any `topic='health'` note in the facts memory is put in a prompt. Health-tagged facts memories from before this change still stay on disk, still show in `/memory`, and are still deletable with `/forget`, but they are never sent. This reverses the 28 December 2026 decision.
+- **"remember this" no longer nudges for health.** That offer only ever appeared for health messages; since health now belongs in the health log, the nudge is gone. When the person *explicitly* asks ("remember this" / "remember that …") and the note is about health (decided locally by `choose_topic`, never by Gemini's label), it is saved into the health log as a free-text note — never the facts memory. If logging is off, Baymaxz offers to turn it on to keep that one note (one question, respecting `never_ask`); an immediate yes turns it on and saves only that note, never backfilling anything.
+- **Delete covers health everywhere.** A confirmed `/health delete` (and the plain-words "delete my health data") erases the health log **and** any `topic='health'` notes in the facts memory, and says so before confirming.

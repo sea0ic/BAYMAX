@@ -85,10 +85,15 @@ class MemoryCommands:
                 return self._offer_to_forget(asks_to_forget["subject"])
             if check_in:
                 return _say_if_not_saved(self._check_in(check_in, message))
-            if remember_last:
-                return _say_if_not_saved(self._remember(self._conversation.last_message, recent=True))
-            if remember_words:
-                return _say_if_not_saved(self._remember(remember_words["fact"], recent=False))
+            if remember_last or remember_words:
+                words = self._conversation.last_message if remember_last else remember_words["fact"]
+                # A health note goes to the Phase 7 health log (via consent), never the facts memory. choose_topic
+                # decides locally whether it is health; None means it is not, so it is saved the ordinary way.
+                keep_health = getattr(self._conversation, "save_health_remember", None)
+                health_line = keep_health(words) if keep_health else None
+                if health_line is not None:
+                    return health_line
+                return _say_if_not_saved(self._remember(words, recent=bool(remember_last)))
             return self._command(message)
         except MemoryRefused as reason:
             return f"{reason} Nothing was changed." if is_command else not_saved(f"{reason} Nothing was changed.")

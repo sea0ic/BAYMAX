@@ -10,6 +10,7 @@ from baymaxz.gemini_brain import GeminiBrain
 from baymaxz.memory import SavedMemory
 from baymaxz.memory_commands import MemoryCommands
 from baymaxz.routines import DEFAULT_EVENING, DEFAULT_MORNING, DEFAULT_SNOOZE_MINUTES, Routines, parse_clock, parse_quiet_hours
+from baymaxz.health_consent import ConsentStore, consent_status_line, health_notes_phrase
 from baymaxz.health_log import SavedHealth, read_scale
 from baymaxz.local_safety_check import PAIN_WORD, normalise
 from baymaxz.settings import load_settings
@@ -29,7 +30,11 @@ SNOOZE_NONE_NOTE = "Nothing to snooze. Check-ins come at the times you set."
 HEALTH_ON_NOTE = ("Health logging is on. Mood and pain you mention are kept on this computer only, never sent to Gemini. "
                   "If pain builds over several days, I'll suggest a doctor. Type /health to see the log, /health off to stop.")
 HEALTH_OFF_NOTE = "Health logging is off. Anything already saved stays until you delete it with /health delete."
-HEALTH_HELP_NOTE = "Health commands: /health (see the log), /health on, /health off, /health export <folder>, /health delete."
+HEALTH_HELP_NOTE = ("Health commands: /health (see the log), /health on, /health off, /health never-ask, "
+                    "/health habits, /health habit add <name>, /health habit done <name>, /health habit stop <name>, "
+                    "/health note <text>, /health notes, /health export <folder>, "
+                    "/health delete (then /health delete yes to confirm). "
+                    "You can also just say things like \"start health logging\" or \"stop health logging\".")
 
 
 def say(text: str) -> None:
@@ -54,7 +59,9 @@ class Session:
         self.at_typing_prompt = False  # true while waiting at "You:", so a check-in can show the prompt again after it
         self.awaiting_morning_mood = False  # the next message answers a morning check-in, so a 1-10 in it is a mood score
         self.health = SavedHealth()
-        self.conversation = Conversation(settings, GeminiBrain(settings), SavedMemory(), saved_health=self.health)
+        self.consent = ConsentStore()
+        self.conversation = Conversation(settings, GeminiBrain(settings), SavedMemory(), saved_health=self.health,
+                                         consent=self.consent)
         self.memory_commands = MemoryCommands(self.conversation)
         self.voice = VoiceInput(settings.whisper_model)
         self.voice_out = VoiceOutput(settings.voice_name, settings.voice_rate, settings.voice_volume,
@@ -77,27 +84,82 @@ class Session:
         """Handle a /health command. Returns the text to show, or None if this is not a health command."""
         lowered = message.lower().strip()
         if lowered in ("/health", "/health view"):
-            return "\n".join(self.health.summary())
+            return "\n".join([*self.health.summary(), "", consent_status_line(self.consent.state, self.health.is_on)])
         if lowered == "/health on":
             self.health.switch(True)
+            self.consent.grant()
             return HEALTH_ON_NOTE
         if lowered == "/health off":
             self.health.switch(False)
+            self.consent.note_logging_off()
             return HEALTH_OFF_NOTE
+        if lowered in ("/health never-ask", "/health never ask"):
+            self.consent.never_ask()
+            return "Okay, I won't offer to start a health log again. You can still turn it on anytime with /health on."
         if lowered.startswith("/health export"):
             folder = message.split(maxsplit=2)[2].strip().strip('"') if len(message.split()) > 2 else ""
             if not folder:
                 return "Tell me where to write it, for example: /health export C:\\Users\\you\\Documents\\baymaxz-health"
             written = self.health.export(folder)
             return f"Wrote your health log to {written}." if written else "I couldn't write the export. Check the folder and try again."
-        if lowered == "/health delete":
+        if lowered in ("/health delete yes", "/health delete confirm"):
             removed = self.health.delete_all()
+            removed_memories = self.conversation.forget_health_memories()  # health notes in general memory go too
+            self.consent.clear_complaint_days()
+            self.conversation.disarm_delete_confirmation()
             if removed is None:
                 return "I couldn't open the health log, so nothing was deleted."
-            return f"Deleted {removed} health {'entry' if removed == 1 else 'entries'}. This can't be undone."
+            kept = "on" if self.health.is_on else "off"
+            phrase = health_notes_phrase(removed_memories)
+            extra = f" and {phrase} from general memory" if phrase else ""
+            return (f"Deleted {removed} health {'entry' if removed == 1 else 'entries'}{extra}. This can't be undone. "
+                    f"Health logging is still {kept}.")
+        if lowered == "/health delete":
+            self.conversation.arm_delete_confirmation()  # so "yes, delete it" can also confirm
+            kept = "on" if self.health.is_on else "off"
+            phrase = health_notes_phrase(self.conversation.count_health_memories())
+            extra = f" It will also erase {phrase} saved in your general memory." if phrase else ""
+            return ("This will permanently erase your whole health log on this computer, and it can't be undone." + extra +
+                    f" Health logging will stay {kept} either way. "
+                    "To go ahead, type /health delete yes (or say \"yes, delete it\").")
+        if lowered == "/health habits":
+            return "\n".join(self.health.habits_summary())
+        if lowered.startswith("/health habit"):
+            return self._habit_command(message)
+        if lowered == "/health notes":
+            return "\n".join(self.health.notes_summary())
+        if lowered.startswith("/health note"):
+            parts = message.split(maxsplit=2)
+            text = parts[2].strip() if len(parts) > 2 else ""
+            if not text:
+                return "Tell me the note, for example: /health note started a new medication today"
+            return "Saved your note." if self.health.add_note(text) else \
+                "I couldn't save that. Turn logging on with /health on first."
         if lowered.startswith("/health"):
             return HEALTH_HELP_NOTE
         return None
+
+    def _habit_command(self, message: str) -> str:
+        """Handle /health habit <add|done|stop> <name>. Assumes the message starts with '/health habit'."""
+        parts = message.split(maxsplit=3)  # ["/health", "habit", "<verb>", "<name>"]
+        verb = parts[2].lower() if len(parts) > 2 else ""
+        name = parts[3].strip() if len(parts) > 3 else ""
+        if verb == "add":
+            if not name:
+                return "Tell me the habit, for example: /health habit add morning walk"
+            return f"Added the habit '{name}'." if self.health.add_habit(name) else \
+                "I couldn't add that. Turn logging on with /health on first."
+        if verb == "done":
+            if not name:
+                return "Tell me which habit, for example: /health habit done morning walk"
+            return f"Marked '{name}' done for today." if self.health.mark_habit(name) else \
+                "I couldn't record that. Turn logging on with /health on first."
+        if verb == "stop":
+            if not name:
+                return "Tell me which habit, for example: /health habit stop morning walk"
+            return f"Stopped tracking '{name}'. Its history stays until you delete it." if self.health.stop_habit(name) else \
+                "I couldn't find a habit by that name."
+        return HEALTH_HELP_NOTE
 
     def _capture_morning_mood(self, message: str) -> None:
         """Log a mood score from a morning check-in answer, if it has one and isn't about pain."""

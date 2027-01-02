@@ -259,16 +259,16 @@ class TopicRuleTests(MemoryTestCase):
                 found = self.recall(message)
                 self.assertEqual((found.for_gemini, found.health_for_gemini, found.only_here), ((), (), (saved,)))
 
-    def test_a_health_note_may_go_along_only_after_it_is_raised(self):
+    def test_a_health_note_is_never_handed_to_gemini_even_when_raised(self):
+        # Superseded on 2 January 2027: health notes stay local and are never sent to Gemini (reversing 28 Dec 2026).
         self.save("I have a knee injury")
         self.assert_silent("I have a headache")
         found = self.recall("My knee hurts again")
-        self.assertEqual((found.for_gemini, found.health_for_gemini, found.health_ages, found.only_here), ((), ("I have a knee injury",), ("saved today",), ()))
-        self.assert_silent("My knee hurts again", "Not now")
+        self.assertEqual((found.for_gemini, found.health_for_gemini, found.health_ages, found.only_here), ((), (), (), ()))
 
-    def test_a_bad_day_is_raised_by_another_bad_day(self):
+    def test_a_bad_day_is_never_handed_to_gemini(self):
         self.save("I had a bad day")
-        self.assertTrue(self.recall("It was a really rough day again").health_for_gemini)
+        self.assertEqual(self.recall("It was a really rough day again").health_for_gemini, ())
         for message in ("What a day", "I had a lovely day", "My head hurts", "Bad weather today"):
             self.assert_silent(message)
 
