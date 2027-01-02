@@ -28,6 +28,12 @@ INSERT INTO health_switch (is_on) VALUES (1);
 PRAGMA user_version = 1;
 """
 
+# The health schema exactly as it was in version 2, before habits and free-text notes were added.
+VERSION_2_SCHEMA = VERSION_1_SCHEMA.replace("PRAGMA user_version = 1;", """
+CREATE TABLE doctor_nudge_declines (decline_id INTEGER PRIMARY KEY, occurred_at TEXT NOT NULL) STRICT;
+PRAGMA user_version = 2;
+""")
+
 
 def clock(moment):
     return lambda: moment
@@ -186,12 +192,118 @@ class HealthLogTests(unittest.TestCase):
             old.execute("INSERT INTO pain_entries (occurred_at, recorded_at, pain_score) VALUES (?, ?, 6)",
                         (NOON.isoformat(), NOON.isoformat()))
         old.close()
-        log = self.open()  # opening runs the migration
-        self.assertEqual(log._database.execute("PRAGMA user_version").fetchone()[0], 2)
+        log = self.open()  # opening runs the migration, all the way to the current version
+        self.assertEqual(log._database.execute("PRAGMA user_version").fetchone()[0], 3)
         self.assertTrue(log.is_on)  # the switch survives
         self.assertTrue(log.has_any())  # the pain entry survives
-        log.record_nudge_decline()  # the new table is now usable
+        log.record_nudge_decline()  # the version-2 table is now usable
         self.assertTrue(log.nudge_declined_recently(now=NOON))
+        self.assertIsNotNone(log.mark_habit("walk"))  # the version-3 tables are now usable too
+
+    def test_a_version_2_file_is_migrated_to_3_and_keeps_its_data(self):
+        with sqlite3.connect(self.path) as old:
+            old.executescript(VERSION_2_SCHEMA)
+            old.execute("INSERT INTO mood_entries (occurred_at, recorded_at, mood_score) VALUES (?, ?, 5)",
+                        (NOON.isoformat(), NOON.isoformat()))
+            old.execute("INSERT INTO doctor_nudge_declines (occurred_at) VALUES (?)", (NOON.isoformat(),))
+        old.close()
+        log = self.open()  # opening runs the 2->3 migration
+        self.assertEqual(log._database.execute("PRAGMA user_version").fetchone()[0], 3)
+        self.assertTrue(log.has_any())  # the mood entry survives
+        self.assertTrue(log.nudge_declined_recently(now=NOON))  # the decline survives
+        self.assertIsNotNone(log.mark_habit("walk"))  # the new tables are usable
+        self.assertIsNotNone(log.add_note("saw the doctor"))
+
+    # Habits
+
+    def test_no_habits_to_start(self):
+        log = self.open()
+        log.switch(True)
+        self.assertEqual(log.list_habits(), [])
+        self.assertIn("No habits yet", log.habits_summary(now=NOON)[0])
+
+    def test_habits_need_logging_on(self):
+        log = self.open()
+        self.assertIsNone(log.add_habit("walk"))
+        self.assertIsNone(log.mark_habit("walk"))
+        self.assertEqual(log.list_habits(), [])
+
+    def test_add_then_mark_a_habit(self):
+        log = self.open()
+        log.switch(True)
+        self.assertIsNotNone(log.add_habit("morning walk"))
+        self.assertIsNotNone(log.mark_habit("morning walk", occurred_at=NOON))
+        names = [name for _, name, _ in log.list_habits()]
+        self.assertEqual(names, ["morning walk"])
+
+    def test_adding_a_habit_is_idempotent_and_case_insensitive(self):
+        log = self.open()
+        log.switch(True)
+        first = log.add_habit("Walk")
+        again = log.add_habit("walk")
+        self.assertEqual(first, again)
+        self.assertEqual(len(log.list_habits()), 1)
+
+    def test_marking_a_new_habit_creates_it(self):
+        log = self.open()
+        log.switch(True)
+        log.mark_habit("floss", occurred_at=NOON)
+        self.assertEqual([name for _, name, _ in log.list_habits()], ["floss"])
+
+    def test_habit_days_counts_each_day_once(self):
+        log = self.open()
+        log.switch(True)
+        log.mark_habit("walk", occurred_at=NOON)
+        log.mark_habit("walk", occurred_at=NOON)  # twice the same day
+        log.mark_habit("walk", occurred_at=NOON - timedelta(days=1))
+        habit_id = log.list_habits()[0][0]
+        self.assertEqual(log._habit_days_completed(habit_id, NOON.astimezone().date() - timedelta(days=6)), 2)
+
+    def test_stopping_a_habit_hides_it_but_keeps_history(self):
+        log = self.open()
+        log.switch(True)
+        log.mark_habit("walk", occurred_at=NOON)
+        self.assertTrue(log.set_habit_active("walk", False))
+        self.assertEqual(log.list_habits(active_only=True), [])
+        self.assertEqual(len(log.list_habits(active_only=False)), 1)
+
+    def test_marking_a_stopped_habit_brings_it_back(self):
+        log = self.open()
+        log.switch(True)
+        log.add_habit("walk")
+        log.set_habit_active("walk", False)
+        log.mark_habit("walk", occurred_at=NOON)
+        self.assertEqual(len(log.list_habits(active_only=True)), 1)
+
+    def test_habits_show_in_the_summary(self):
+        log = self.open()
+        log.switch(True)
+        log.mark_habit("walk", occurred_at=NOON)
+        self.assertTrue(any("habit 'walk'" in line for line in log.summary(now=NOON)))
+
+    # Free-text notes
+
+    def test_notes_need_logging_on(self):
+        log = self.open()
+        self.assertIsNone(log.add_note("hello"))
+
+    def test_an_empty_note_is_refused(self):
+        log = self.open()
+        log.switch(True)
+        self.assertIsNone(log.add_note("   "))
+
+    def test_a_note_is_stored_and_shown(self):
+        log = self.open()
+        log.switch(True)
+        log.add_note("started a new medication", occurred_at=NOON)
+        self.assertTrue(any("started a new medication" in line for line in log.notes_summary(now=NOON)))
+        self.assertTrue(any("note (" in line for line in log.summary(now=NOON)))
+
+    def test_old_notes_fall_out_of_the_window(self):
+        log = self.open()
+        log.switch(True)
+        log.add_note("long ago", occurred_at=NOON - timedelta(days=30))
+        self.assertIn("No notes", log.notes_summary(days=14, now=NOON)[0])
 
     # Viewing, exporting, deleting
 
@@ -218,6 +330,16 @@ class HealthLogTests(unittest.TestCase):
             self.assertTrue((out / f"{kind}.csv").exists())
         self.assertIn("pain_score", (out / "pain.csv").read_text(encoding="utf-8"))
 
+    def test_export_also_writes_habits_and_notes(self):
+        log = self.open()
+        log.switch(True)
+        log.mark_habit("walk")
+        log.add_note("a note")
+        out = log.export(self.folder / "export")
+        for filename in ("habits.csv", "habit_entries.csv", "free_text_notes.csv"):
+            self.assertTrue((out / filename).exists())
+        self.assertIn("a note", (out / "free_text_notes.csv").read_text(encoding="utf-8"))
+
     def test_delete_all_removes_every_entry(self):
         log = self.open()
         log.switch(True)
@@ -225,6 +347,16 @@ class HealthLogTests(unittest.TestCase):
         log.log_mood(4)
         self.assertEqual(log.delete_all(), 2)
         self.assertFalse(log.has_any())
+
+    def test_delete_all_clears_habits_and_notes(self):
+        log = self.open()
+        log.switch(True)
+        log.mark_habit("walk")  # one habit definition plus one habit entry
+        log.add_note("a note")  # one free-text note
+        removed = log.delete_all()
+        self.assertEqual(removed, 2)  # the habit entry and the note; the definition is not counted
+        self.assertFalse(log.has_any())
+        self.assertEqual(log.list_habits(active_only=False), [])
 
     # Privacy
 

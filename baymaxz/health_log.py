@@ -19,7 +19,7 @@ from typing import Callable
 
 from baymaxz.settings import PROJECT_FOLDER
 
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 DE_NAG_DAYS = 7  # after the person declines a doctor nudge, the cross-day trend stays quiet for a week, not forever
 
 # Added in version 2, so it is also run as a migration on an existing version-1 file, keeping every row.
@@ -29,6 +29,37 @@ CREATE TABLE doctor_nudge_declines (
     occurred_at TEXT NOT NULL
 ) STRICT;
 CREATE INDEX doctor_nudge_declines_by_time ON doctor_nudge_declines (occurred_at);
+"""
+
+# Added in version 3, so they are also run as a migration on a version-2 file, keeping every row.
+# Habits and free-text notes are the person's own log: shown back to them, never spoken on Baymaxz's initiative,
+# never sent to Gemini. Unlike pain, they drive no trend or nudge, so there is no topic-rule risk in storing them.
+HABITS_AND_NOTES_TABLES = """
+CREATE TABLE habits (
+    habit_id   INTEGER PRIMARY KEY,
+    habit_name TEXT NOT NULL UNIQUE,
+    created_at TEXT NOT NULL,
+    is_active  INTEGER NOT NULL DEFAULT 1 CHECK (is_active IN (0, 1))
+) STRICT;
+
+CREATE TABLE habit_entries (
+    habit_entry_id INTEGER PRIMARY KEY,
+    habit_id       INTEGER NOT NULL REFERENCES habits (habit_id) ON DELETE CASCADE,
+    occurred_at    TEXT NOT NULL,
+    recorded_at    TEXT NOT NULL,
+    was_completed  INTEGER NOT NULL CHECK (was_completed IN (0, 1)),
+    note           TEXT
+) STRICT;
+
+CREATE TABLE free_text_notes (
+    free_text_note_id INTEGER PRIMARY KEY,
+    occurred_at       TEXT NOT NULL,
+    recorded_at       TEXT NOT NULL,
+    note_text         TEXT NOT NULL
+) STRICT;
+
+CREATE INDEX habit_entries_by_time ON habit_entries (occurred_at);
+CREATE INDEX free_text_notes_by_time ON free_text_notes (occurred_at);
 """
 
 SCHEMA = f"""
@@ -75,11 +106,23 @@ CREATE INDEX mood_entries_by_time ON mood_entries (occurred_at);
 CREATE INDEX water_entries_by_time ON water_entries (occurred_at);
 CREATE INDEX sleep_entries_by_time ON sleep_entries (occurred_at);
 CREATE INDEX pain_entries_by_time ON pain_entries (occurred_at);
-
+{HABITS_AND_NOTES_TABLES}
 PRAGMA user_version = {SCHEMA_VERSION};
 """
 
 KINDS = ("mood", "water", "sleep", "pain")
+
+# Every table, with the file each is exported to and the column to sort it by. Habits are defined once (created_at);
+# the rest are dated events (occurred_at). The first four keep their short names for backward-compatible exports.
+EXPORT_FILES = (
+    ("mood_entries", "mood.csv", "occurred_at"),
+    ("water_entries", "water.csv", "occurred_at"),
+    ("sleep_entries", "sleep.csv", "occurred_at"),
+    ("pain_entries", "pain.csv", "occurred_at"),
+    ("habits", "habits.csv", "created_at"),
+    ("habit_entries", "habit_entries.csv", "occurred_at"),
+    ("free_text_notes", "free_text_notes.csv", "occurred_at"),
+)
 
 
 @dataclass(frozen=True)
@@ -118,10 +161,15 @@ class HealthLog:
             version = self._database.execute("PRAGMA user_version").fetchone()[0]
             if version == 0:
                 self._database.executescript(f"BEGIN;{SCHEMA}COMMIT;")
-            elif version == 1:
-                self._migrate_1_to_2()
-            elif version != SCHEMA_VERSION:
-                raise RuntimeError(f"The health file has version {version}, but this program expects {SCHEMA_VERSION}.")
+            else:
+                if version == 1:
+                    self._migrate_1_to_2()
+                    version = 2
+                if version == 2:
+                    self._migrate_2_to_3()
+                    version = 3
+                if version != SCHEMA_VERSION:
+                    raise RuntimeError(f"The health file has version {version}, but this program expects {SCHEMA_VERSION}.")
         except BaseException:
             self._database.close()
             raise
@@ -148,7 +196,12 @@ class HealthLog:
     def _migrate_1_to_2(self) -> None:
         """Add the doctor-nudge-declines table. Every existing entry is kept."""
         self._database.executescript(
-            f"BEGIN;{DOCTOR_NUDGE_DECLINES_TABLE}PRAGMA user_version = {SCHEMA_VERSION};COMMIT;")
+            f"BEGIN;{DOCTOR_NUDGE_DECLINES_TABLE}PRAGMA user_version = 2;COMMIT;")
+
+    def _migrate_2_to_3(self) -> None:
+        """Add the habits, habit_entries and free_text_notes tables. Every existing entry is kept."""
+        self._database.executescript(
+            f"BEGIN;{HABITS_AND_NOTES_TABLES}PRAGMA user_version = 3;COMMIT;")
 
     # De-nagging the cross-day pain nudge: record a decline, so the trend does not keep suggesting a doctor every day
 
@@ -211,6 +264,117 @@ class HealthLog:
             cursor = self._database.execute(f"INSERT INTO {table} ({columns}) VALUES ({placeholders})", tuple(values.values()))
         return cursor.lastrowid
 
+    # Habits: named recurring things the person chooses to track. The person's own log; no trend is ever spoken.
+
+    def _habit_id(self, name: str, create: bool) -> int | None:
+        """Find a habit by name (case-insensitive). If `create`, make it when missing; either way reactivate it."""
+        row = self._database.execute(
+            "SELECT habit_id, is_active FROM habits WHERE lower(habit_name) = lower(?)", (name,)).fetchone()
+        if row:
+            if not row[1]:  # marking or adding a stopped habit brings it back
+                self._database.execute("UPDATE habits SET is_active = 1 WHERE habit_id = ?", (row[0],))
+            return row[0]
+        if not create:
+            return None
+        cursor = self._database.execute(
+            "INSERT INTO habits (habit_name, created_at, is_active) VALUES (?, ?, 1)", (name, _stamp(self._now())))
+        return cursor.lastrowid
+
+    def add_habit(self, name: str) -> int | None:
+        """Start tracking a habit. Returns its id, or None when logging is off or the name is empty. Idempotent."""
+        name = _clean(name)
+        if not self.is_on or not name:
+            return None
+        with self._database:
+            return self._habit_id(name, create=True)
+
+    def mark_habit(self, name: str, completed: bool = True, *, note: str | None = None,
+                   occurred_at: datetime | None = None) -> int | None:
+        """Record that a habit was done (or not) on a day. Creates the habit if new. None when off or empty."""
+        name = _clean(name)
+        if not self.is_on or not name:
+            return None
+        now = self._now()
+        with self._database:
+            habit_id = self._habit_id(name, create=True)
+            cursor = self._database.execute(
+                "INSERT INTO habit_entries (habit_id, occurred_at, recorded_at, was_completed, note) VALUES (?, ?, ?, ?, ?)",
+                (habit_id, _stamp(occurred_at or now), _stamp(now), int(completed), _clean(note)))
+        return cursor.lastrowid
+
+    def set_habit_active(self, name: str, active: bool) -> bool:
+        """Stop or resume tracking a habit, keeping its history. Returns True if a habit by that name was found."""
+        name = _clean(name)
+        if not self.is_on or not name:
+            return False
+        with self._database:
+            cursor = self._database.execute(
+                "UPDATE habits SET is_active = ? WHERE lower(habit_name) = lower(?)", (int(active), name))
+        return cursor.rowcount > 0
+
+    def list_habits(self, active_only: bool = True) -> list[tuple[int, str, bool]]:
+        query = "SELECT habit_id, habit_name, is_active FROM habits"
+        if active_only:
+            query += " WHERE is_active = 1"
+        query += " ORDER BY habit_name"
+        return [(row[0], row[1], bool(row[2])) for row in self._database.execute(query)]
+
+    def _habit_days_completed(self, habit_id: int, start: date) -> int:
+        """How many distinct days since `start` this habit was marked done (several marks in a day count once)."""
+        days: set[date] = set()
+        for (occurred_at,) in self._database.execute(
+                "SELECT occurred_at FROM habit_entries WHERE habit_id = ? AND was_completed = 1", (habit_id,)):
+            day = datetime.fromisoformat(occurred_at).astimezone().date()
+            if day >= start:
+                days.add(day)
+        return len(days)
+
+    def habits_summary(self, days: int = 14, now: datetime | None = None) -> list[str]:
+        today = (now or self._now()).astimezone().date()
+        start = today - timedelta(days=days - 1)
+        habits = self.list_habits(active_only=True)
+        if not habits:
+            return ["No habits yet. Add one with /health habit add <name>."]
+        lines = [f"Your habits, last {days} days (on this computer only):"]
+        for habit_id, name, _ in habits:
+            done = self._habit_days_completed(habit_id, start)
+            today_mark = "done today" if self._habit_days_completed(habit_id, today) else "not yet today"
+            lines.append(f"  {name}: done {done} of {days} days ({today_mark})")
+        return lines
+
+    # Free-text notes: whatever the person wants to record in their own words. Shown back to them, never spoken.
+
+    def add_note(self, text: str, occurred_at: datetime | None = None) -> int | None:
+        text = _clean(text)
+        if not self.is_on or not text:
+            return None
+        now = self._now()
+        with self._database:
+            cursor = self._database.execute(
+                "INSERT INTO free_text_notes (occurred_at, recorded_at, note_text) VALUES (?, ?, ?)",
+                (_stamp(occurred_at or now), _stamp(now), text))
+        return cursor.lastrowid
+
+    def notes(self, days: int = 14, now: datetime | None = None) -> list[tuple[date, str]]:
+        today = (now or self._now()).astimezone().date()
+        start = today - timedelta(days=days - 1)
+        out: list[tuple[date, str]] = []
+        for occurred_at, text in self._database.execute(
+                "SELECT occurred_at, note_text FROM free_text_notes ORDER BY occurred_at DESC"):
+            day = datetime.fromisoformat(occurred_at).astimezone().date()
+            if day >= start:
+                out.append((day, text))
+        return out
+
+    def notes_summary(self, days: int = 14, now: datetime | None = None) -> list[str]:
+        rows = self.notes(days, now=now)
+        if not rows:
+            return [f"No notes in the last {days} days. Add one with /health note <text>."]
+        lines = [f"Your notes, last {days} days (on this computer only):"]
+        for day, text in rows:
+            lines.append(f"  {day.isoformat()}: {text}")
+        return lines
+
     # Pain trend, for the doctor nudge in SAFETY section 6
 
     def pain_trend(self, body_area: str | None = None, now: datetime | None = None) -> PainTrend:
@@ -239,7 +403,9 @@ class HealthLog:
         start = today - timedelta(days=days - 1)
         lines: list[str] = []
         counts = {kind: self._count_since(kind, start) for kind in KINDS}
-        if not any(counts.values()):
+        active_habits = self.list_habits(active_only=True)
+        note_rows = self.notes(days, now=now)
+        if not any(counts.values()) and not active_habits and not note_rows:
             return [f"No health entries in the last {days} days."]
         lines.append(f"Your health log, last {days} days (on this computer only):")
         for day, score in sorted(self._daily_pain().items(), reverse=True):
@@ -252,6 +418,10 @@ class HealthLog:
             lines.append(f"  water: {counts['water']} entries logged")
         if counts["sleep"]:
             lines.append(f"  sleep: {counts['sleep']} entries logged")
+        for habit_id, name, _ in active_habits:
+            lines.append(f"  habit '{name}': done {self._habit_days_completed(habit_id, start)} of {days} days")
+        for day, text in note_rows:
+            lines.append(f"  note ({day.isoformat()}): {text}")
         return lines
 
     def _daily_pain(self) -> dict[date, int]:
@@ -274,30 +444,34 @@ class HealthLog:
         return sum(1 for (occurred_at,) in rows if datetime.fromisoformat(occurred_at).astimezone().date() >= start)
 
     def export(self, folder: Path | str) -> Path:
-        """Write one CSV per kind into a new folder the person names. Returns the folder."""
+        """Write one CSV per table into a new folder the person names. Returns the folder."""
         folder = Path(folder).resolve()
         folder.mkdir(parents=True, exist_ok=True)
-        for kind in KINDS:
-            rows = list(self._database.execute(f"SELECT * FROM {kind}_entries ORDER BY occurred_at"))
-            columns = [description[0] for description in self._database.execute(f"SELECT * FROM {kind}_entries LIMIT 0").description]
-            with open(folder / f"{kind}.csv", "w", newline="", encoding="utf-8") as handle:
+        for table, filename, order_by in EXPORT_FILES:
+            rows = list(self._database.execute(f"SELECT * FROM {table} ORDER BY {order_by}"))
+            columns = [description[0] for description in self._database.execute(f"SELECT * FROM {table} LIMIT 0").description]
+            with open(folder / filename, "w", newline="", encoding="utf-8") as handle:
                 writer = csv.writer(handle)
                 writer.writerow(columns)
                 writer.writerows(rows)
         return folder
 
     def delete_all(self) -> int:
-        """Remove every health entry. The switch is left as it is. Returns how many rows were deleted."""
+        """Remove every health entry. The switch is left as it is. Returns how many dated entries were deleted."""
         deleted = 0
         with self._database:
             for kind in KINDS:
                 deleted += self._database.execute(f"DELETE FROM {kind}_entries").rowcount
+            deleted += self._database.execute("DELETE FROM habit_entries").rowcount
+            deleted += self._database.execute("DELETE FROM free_text_notes").rowcount
+            self._database.execute("DELETE FROM habits")  # the habit definitions, gone with their entries
             self._database.execute("DELETE FROM doctor_nudge_declines")  # health metadata, gone with the rest
         self._database.execute("VACUUM")  # secure_delete overwrote the rows; VACUUM reclaims the space
         return deleted
 
     def has_any(self) -> bool:
-        return any(self._database.execute(f"SELECT 1 FROM {kind}_entries LIMIT 1").fetchone() for kind in KINDS)
+        tables = [f"{kind}_entries" for kind in KINDS] + ["habits", "habit_entries", "free_text_notes"]
+        return any(self._database.execute(f"SELECT 1 FROM {table} LIMIT 1").fetchone() for table in tables)
 
 
 class SavedHealth:
@@ -337,6 +511,24 @@ class SavedHealth:
     def nudge_declined_recently(self, days: int = DE_NAG_DAYS) -> bool:
         return bool(self._ask(lambda log: log.nudge_declined_recently(days)))
 
+    def add_habit(self, name: str) -> bool:
+        return bool(self._ask(lambda log: log.add_habit(name)))
+
+    def mark_habit(self, name: str, completed: bool = True) -> bool:
+        return bool(self._ask(lambda log: log.mark_habit(name, completed)))
+
+    def stop_habit(self, name: str) -> bool:
+        return bool(self._ask(lambda log: log.set_habit_active(name, False)))
+
+    def habits_summary(self, days: int = 14) -> list[str]:
+        return self._ask(lambda log: log.habits_summary(days)) or ["I can't open the health log right now."]
+
+    def add_note(self, text: str) -> bool:
+        return bool(self._ask(lambda log: log.add_note(text)))
+
+    def notes_summary(self, days: int = 14) -> list[str]:
+        return self._ask(lambda log: log.notes_summary(days)) or ["I can't open the health log right now."]
+
     def summary(self, days: int = 14) -> list[str]:
         return self._ask(lambda log: log.summary(days)) or ["I can't open the health log right now."]
 
@@ -345,6 +537,9 @@ class SavedHealth:
 
     def delete_all(self) -> int | None:
         return self._ask(lambda log: log.delete_all())
+
+    def has_any(self) -> bool:
+        return bool(self._ask(lambda log: log.has_any()))
 
     def _ask(self, work: Callable):
         try:
